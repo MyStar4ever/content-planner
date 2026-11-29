@@ -2481,23 +2481,27 @@ ${structure}
                                 wrapper.appendChild(imgEl);
                                 wrapper.appendChild(delBtn);
                                 
-                                let range;
-                                if (sel.rangeCount > 0) {
-                                    range = sel.getRangeAt(0);
-                                } else {
-                                    range = document.createRange();
-                                    range.selectNodeContents(blockEl);
-                                    range.collapse(false);
+                                let inserted = false;
+                                try {
+                                    if (sel && sel.rangeCount > 0) {
+                                        let range = sel.getRangeAt(0);
+                                        range.insertNode(wrapper);
+                                        const br = document.createElement('br');
+                                        range.setStartAfter(wrapper);
+                                        range.insertNode(br);
+                                        range.setStartAfter(br);
+                                        range.collapse(true);
+                                        sel.removeAllRanges();
+                                        sel.addRange(range);
+                                        inserted = true;
+                                    }
+                                } catch(e) {}
+
+                                if (!inserted) {
+                                    blockEl.appendChild(wrapper);
+                                    const br = document.createElement('br');
+                                    blockEl.appendChild(br);
                                 }
-                                
-                                range.insertNode(wrapper);
-                                const br = document.createElement('br');
-                                range.setStartAfter(wrapper);
-                                range.insertNode(br);
-                                range.setStartAfter(br);
-                                range.collapse(true);
-                                sel.removeAllRanges();
-                                sel.addRange(range);
                                 
                                 this.currentPost.blocks[blockKey] = blockEl.innerHTML;
                                 this.savePostInternal(); // Принудительно обновляем в общем списке
