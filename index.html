@@ -2414,78 +2414,97 @@ ${structure}
                     
                     const reader = new FileReader();
                     reader.onload = (event) => {
-                        const dataUrl = event.target.result;
-                        const blockEl = document.querySelector(`[data-block-key="${blockKey}"]`);
-                        if (blockEl) {
-                            blockEl.focus();
-                            const sel = window.getSelection();
-                            if (this.savedBlockRange) {
-                                try {
-                                    sel.removeAllRanges();
-                                    sel.addRange(this.savedBlockRange);
-                                } catch(err){}
+                        const img = new Image();
+                        img.onload = () => {
+                            const canvas = document.createElement('canvas');
+                            let width = img.width;
+                            let height = img.height;
+                            const maxWidth = 600;
+                            if (width > maxWidth) {
+                                height = Math.round((height * maxWidth) / width);
+                                width = maxWidth;
                             }
+                            canvas.width = width;
+                            canvas.height = height;
+                            const ctx = canvas.getContext('2d');
+                            ctx.drawImage(img, 0, 0, width, height);
+                            const dataUrl = canvas.toDataURL('image/jpeg', 0.5);
                             
-                            const wrapper = document.createElement('div');
-                            wrapper.contentEditable = 'false';
-                            wrapper.className = 'relative my-3 block w-full group/img select-none';
-                            
-                            const imgEl = document.createElement('img');
-                            imgEl.src = dataUrl;
-                            imgEl.className = 'w-full h-auto rounded-2xl border border-[#30363d] shadow-2xl';
-                            
-                            const delBtn = document.createElement('button');
-                            delBtn.type = 'button';
-                            delBtn.className = 'absolute top-3 right-3 w-7 h-7 bg-zinc-800/80 hover:bg-zinc-700 text-zinc-300 hover:text-white rounded-full flex items-center justify-center text-xs transition shadow-lg cursor-pointer';
-                            delBtn.title = 'Удалить';
-                            delBtn.textContent = '✕';
-                            
-                            delBtn.addEventListener('click', (ev) => {
-                                ev.preventDefault();
-                                ev.stopPropagation();
-                                if (confirm('Удалить изображение?')) {
-                                    wrapper.remove();
-                                    this.currentPost.blocks[blockKey] = blockEl.innerHTML;
-                                    this.savePostInternal();
-                                    this.saveData();
-                                }
-                            });
-                            
-                            wrapper.appendChild(imgEl);
-                            wrapper.appendChild(delBtn);
-                            
-                            let inserted = false;
-                            try {
-                                if (sel && sel.rangeCount > 0) {
-                                    let range = sel.getRangeAt(0);
-                                    if (blockEl.contains(range.commonAncestorContainer)) {
-                                        range.insertNode(wrapper);
-                                        const br = document.createElement('br');
-                                        range.setStartAfter(wrapper);
-                                        range.insertNode(br);
-                                        range.setStartAfter(br);
-                                        range.collapse(true);
+                            const blockEl = document.querySelector(`[data-block-key="${blockKey}"]`);
+                            if (blockEl) {
+                                blockEl.focus();
+                                const sel = window.getSelection();
+                                if (this.savedBlockRange) {
+                                    try {
                                         sel.removeAllRanges();
-                                        sel.addRange(range);
-                                        inserted = true;
-                                    }
+                                        sel.addRange(this.savedBlockRange);
+                                    } catch(err){}
                                 }
-                            } catch(e) {}
+                                
+                                const wrapper = document.createElement('div');
+                                wrapper.contentEditable = 'false';
+                                wrapper.className = 'relative my-3 block w-full group/img select-none';
+                                
+                                const imgEl = document.createElement('img');
+                                imgEl.src = dataUrl;
+                                imgEl.className = 'w-full h-auto rounded-2xl border border-[#30363d] shadow-2xl';
+                                
+                                const delBtn = document.createElement('button');
+                                delBtn.type = 'button';
+                                delBtn.className = 'absolute top-3 right-3 w-7 h-7 bg-zinc-800/80 hover:bg-zinc-700 text-zinc-300 hover:text-white rounded-full flex items-center justify-center text-xs transition shadow-lg cursor-pointer';
+                                delBtn.title = 'Удалить';
+                                delBtn.textContent = '✕';
+                                
+                                delBtn.addEventListener('click', (ev) => {
+                                    ev.preventDefault();
+                                    ev.stopPropagation();
+                                    if (confirm('Удалить изображение?')) {
+                                        wrapper.remove();
+                                        this.currentPost.blocks[blockKey] = blockEl.innerHTML;
+                                        this.savePostInternal();
+                                        this.saveData();
+                                    }
+                                });
+                                
+                                wrapper.appendChild(imgEl);
+                                wrapper.appendChild(delBtn);
+                                
+                                let inserted = false;
+                                try {
+                                    if (sel && sel.rangeCount > 0) {
+                                        let range = sel.getRangeAt(0);
+                                        if (blockEl.contains(range.commonAncestorContainer)) {
+                                            range.insertNode(wrapper);
+                                            const br = document.createElement('br');
+                                            range.setStartAfter(wrapper);
+                                            range.insertNode(br);
+                                            range.collapse(true);
+                                            sel.removeAllRanges();
+                                            sel.addRange(range);
+                                            inserted = true;
+                                        }
+                                    }
+                                } catch(err) {}
 
-                            if (!inserted) {
-                                blockEl.appendChild(wrapper);
-                                const br = document.createElement('br');
-                                blockEl.appendChild(br);
+                                if (!inserted) {
+                                    blockEl.appendChild(wrapper);
+                                    const br = document.createElement('br');
+                                    blockEl.appendChild(br);
+                                }
+                                
+                                this.currentPost.blocks[blockKey] = blockEl.innerHTML;
+                                this.savePostInternal();
+                                this.saveData();
                             }
                             
-                            this.currentPost.blocks[blockKey] = blockEl.innerHTML;
-                            this.savePostInternal();
-                            this.saveData();
-                        }
-                        
-                        this.$nextTick(() => {
-                            if (window.lucide) lucide.createIcons();
-                        });
+                            this.$nextTick(() => {
+                                if (window.lucide) lucide.createIcons();
+                            });
+                        };
+                        img.onerror = () => {
+                            alert('Не удалось обработать изображение.');
+                        };
+                        img.src = event.target.result;
                     };
                     reader.readAsDataURL(file);
                 },
