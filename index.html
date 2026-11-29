@@ -613,10 +613,10 @@
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                                     </button>
                                      <div x-show="openBlockMenu" @click.away="openBlockMenu = false" class="absolute right-0 mt-1 w-48 bg-[#1c1c1e] border border-[#30363d] rounded-xl shadow-2xl p-1 z-50 modal-enter" x-cloak>
-                                         <label for="globalBlockImageInput" @click="activeImageBlockKey = blockDef.key; saveBlockSelection(blockDef.key); setTimeout(() => { openBlockMenu = false; }, 50)" class="w-full text-left px-3 py-2 rounded-lg text-xs text-zinc-300 hover:bg-[#21262d] hover:text-white flex items-center space-x-2.5 transition cursor-pointer select-none">
+                                         <button @click="triggerImageUpload(blockDef.key); openBlockMenu = false" class="w-full text-left px-3 py-2 rounded-lg text-xs text-zinc-300 hover:bg-[#21262d] hover:text-white flex items-center space-x-2.5 transition">
                                              <i data-lucide="image" class="w-4 h-4 text-zinc-400"></i>
                                              <span>Добавить изображение</span>
-                                         </label>
+                                         </button>
                                      </div>
                                 </div>
                             </div>
@@ -2412,11 +2412,19 @@ ${structure}
                         this.savedBlockRange = sel.getRangeAt(0).cloneRange();
                     }
                 },
-                handleBlockImageSelected(e, blockKey) {
+                triggerImageUpload(blockKey) {
+                    this.saveBlockSelection(blockKey);
+                    const input = document.getElementById('globalBlockImageInput');
+                    if (input) {
+                        input.value = '';
+                        input.click();
+                    }
+                },
+                handleBlockImageSelected(e) {
                     const file = e.target.files[0];
-                    if (!file || !blockKey) return;
-                    e.target.value = '';
+                    if (!file || !this.activeImageBlockKey) return;
                     
+                    const blockKey = this.activeImageBlockKey;
                     const reader = new FileReader();
                     reader.onload = (event) => {
                         const img = new Image();
@@ -2424,7 +2432,7 @@ ${structure}
                             const canvas = document.createElement('canvas');
                             let width = img.width;
                             let height = img.height;
-                            const maxWidth = 600;
+                            const maxWidth = 800;
                             if (width > maxWidth) {
                                 height = Math.round((height * maxWidth) / width);
                                 width = maxWidth;
@@ -2433,55 +2441,49 @@ ${structure}
                             canvas.height = height;
                             const ctx = canvas.getContext('2d');
                             ctx.drawImage(img, 0, 0, width, height);
-                            const dataUrl = canvas.toDataURL('image/jpeg', 0.5);
+                            const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
                             
                             const blockEl = document.querySelector(`[data-block-key="${blockKey}"]`);
                             if (blockEl) {
                                 blockEl.focus();
+                                const sel = window.getSelection();
+                                if (this.savedBlockRange) {
+                                    try {
+                                        sel.removeAllRanges();
+                                        sel.addRange(this.savedBlockRange);
+                                    } catch(err){}
+                                }
                                 
                                 const wrapper = document.createElement('div');
                                 wrapper.contentEditable = 'false';
                                 wrapper.className = 'relative my-3 block w-full group/img select-none';
+                                wrapper.innerHTML = `<img src="${dataUrl}" class="w-full h-auto rounded-2xl border border-[#30363d] shadow-2xl" /><button type="button" onclick="const p = this.closest('.space-y-1') || this.closest('.space-y-2.5'); this.closest('.group\\\\/img').remove(); if (p) { const b = p.querySelector('[data-block-key]'); if (b) b.dispatchEvent(new Event('input')); }" class="absolute top-3 right-3 w-8 h-8 bg-red-500 hover:bg-red-600 text-white rounded-full flex items-center justify-center text-lg opacity-90 transition shadow-2xl cursor-pointer">✕</button>`;
                                 
-                                const imgEl = document.createElement('img');
-                                imgEl.src = dataUrl;
-                                imgEl.className = 'w-full h-auto rounded-2xl border border-[#30363d] shadow-2xl';
+                                let range;
+                                if (sel.rangeCount > 0) {
+                                    range = sel.getRangeAt(0);
+                                } else {
+                                    range = document.createRange();
+                                    range.selectNodeContents(blockEl);
+                                    range.collapse(false);
+                                }
                                 
-                                const delBtn = document.createElement('button');
-                                delBtn.type = 'button';
-                                delBtn.className = 'absolute top-3 right-3 w-7 h-7 bg-zinc-800/80 hover:bg-zinc-700 text-zinc-300 hover:text-white rounded-full flex items-center justify-center text-xs transition shadow-lg cursor-pointer';
-                                delBtn.title = 'Удалить';
-                                delBtn.textContent = '✕';
-                                
-                                delBtn.addEventListener('click', (ev) => {
-                                    ev.preventDefault();
-                                    ev.stopPropagation();
-                                    if (confirm('Удалить изображение?')) {
-                                        wrapper.remove();
-                                        this.currentPost.blocks[blockKey] = blockEl.innerHTML;
-                                        this.savePostInternal();
-                                        this.saveData();
-                                    }
-                                });
-                                
-                                wrapper.appendChild(imgEl);
-                                wrapper.appendChild(delBtn);
-                                
-                                blockEl.appendChild(wrapper);
+                                range.insertNode(wrapper);
                                 const br = document.createElement('br');
-                                blockEl.appendChild(br);
+                                range.setStartAfter(wrapper);
+                                range.insertNode(br);
+                                range.setStartAfter(br);
+                                range.collapse(true);
+                                sel.removeAllRanges();
+                                sel.addRange(range);
                                 
                                 this.currentPost.blocks[blockKey] = blockEl.innerHTML;
-                                this.savePostInternal();
                                 this.saveData();
                             }
                             
                             this.$nextTick(() => {
                                 if (window.lucide) lucide.createIcons();
                             });
-                        };
-                        img.onerror = () => {
-                            alert('Не удалось обработать изображение.');
                         };
                         img.src = event.target.result;
                     };
@@ -2531,5 +2533,6 @@ ${structure}
             }
         }
     </script>
+    <input type="file" id="globalBlockImageInput" accept="image/*" style="display: none;" @change="handleBlockImageSelected($event)">
 </body>
 </html>
