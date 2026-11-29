@@ -1141,38 +1141,7 @@
                 scheduleTimeInput: '12:00',
                 resultsCheckDateInput: '',
 
-                isSyncing: false,
-                saveTimeout: null,
 
-                debouncedSave() {
-                    this.isSyncing = true;
-                    clearTimeout(this.saveTimeout);
-                    this.saveTimeout = setTimeout(() => {
-                        this.savePostInternal();
-                        this.isSyncing = false;
-                    }, 1000);
-                },
-
-                savePostInternal() {
-                    if (!this.currentPost.title && !this.currentPost.formatId) return;
-                    if (this.editingPostId) {
-                        const idx = this.posts.findIndex(p => p.id === this.editingPostId);
-                        if (idx !== -1) {
-                            this.posts[idx] = { ...this.posts[idx], ...this.currentPost, updatedAt: new Date().toISOString() };
-                        }
-                    } else {
-                        // Если это новый пост, создаем ID при первом сохранении
-                        this.editingPostId = 'post_' + Date.now();
-                        const newP = {
-                            id: this.editingPostId,
-                            ...this.currentPost,
-                            createdAt: new Date().toISOString(),
-                            updatedAt: new Date().toISOString()
-                        };
-                        this.posts.unshift(newP);
-                    }
-                    this.saveData();
-                },
 
                 // Calendar week view
                 weekOffset: 0,
@@ -1446,33 +1415,40 @@
                     }
                 },
 
+                safeGetStorage(key) {
+                    try { return localStorage.getItem(key); } catch(e) { return null; }
+                },
+                safeSetStorage(key, val) {
+                    try { localStorage.setItem(key, val); } catch(e) {}
+                },
+
                 initApp() {
-                    const savedPlatforms = localStorage.getItem('cp_platforms_v1');
+                    const savedPlatforms = this.safeGetStorage('cp_platforms_v1');
                     if (savedPlatforms) { try { this.platforms = JSON.parse(savedPlatforms); } catch(e){} }
 
-                    const savedFormats = localStorage.getItem('cp_formats_v1');
+                    const savedFormats = this.safeGetStorage('cp_formats_v1');
                     if (savedFormats) { try { this.formats = JSON.parse(savedFormats); } catch(e){} }
 
-                    const savedPosts = localStorage.getItem('cp_posts_v1');
+                    const savedPosts = this.safeGetStorage('cp_posts_v1');
                     if (savedPosts) { try { this.posts = JSON.parse(savedPosts); } catch(e){} }
 
-                    this.githubToken = localStorage.getItem('cp_github_token') || '';
-                    this.gistId = localStorage.getItem('cp_gist_id') || '';
+                    this.githubToken = this.safeGetStorage('cp_github_token') || '';
+                    this.gistId = this.safeGetStorage('cp_gist_id') || '';
                     
-                    const savedAiKeys = localStorage.getItem('cp_ai_keys_v1');
+                    const savedAiKeys = this.safeGetStorage('cp_ai_keys_v1');
                     if (savedAiKeys) {
                         try { this.aiKeys = JSON.parse(savedAiKeys); } catch(e){}
                     } else {
-                        const oldKey = localStorage.getItem('cp_ai_api_key') || '';
-                        const oldProvider = localStorage.getItem('cp_ai_provider') || 'xai';
-                        const oldModel = localStorage.getItem('cp_ai_model') || 'grok-beta';
+                        const oldKey = this.safeGetStorage('cp_ai_api_key') || '';
+                        const oldProvider = this.safeGetStorage('cp_ai_provider') || 'xai';
+                        const oldModel = this.safeGetStorage('cp_ai_model') || 'grok-beta';
                         if (oldKey) {
                             this.aiKeys = [{ id: 'key_' + Date.now(), name: 'Основной ключ', provider: oldProvider, apiKey: oldKey, models: [oldModel], selectedModel: oldModel, loading: false }];
                         } else {
                             this.aiKeys = [{ id: 'key_' + Date.now(), name: 'Grok / OpenAI ключ', provider: 'xai', apiKey: '', models: ['grok-beta'], selectedModel: 'grok-beta', loading: false }];
                         }
                     }
-                    this.activeAiKeyId = localStorage.getItem('cp_active_ai_key_id') || (this.aiKeys[0] ? this.aiKeys[0].id : '');
+                    this.activeAiKeyId = this.safeGetStorage('cp_active_ai_key_id') || (this.aiKeys[0] ? this.aiKeys[0].id : '');
 
                     if (this.githubToken) {
                         this.syncWithGist();
@@ -1496,17 +1472,17 @@
 
                 saveData() {
                     try {
-                        localStorage.setItem('cp_platforms_v1', JSON.stringify(this.platforms));
-                        localStorage.setItem('cp_formats_v1', JSON.stringify(this.formats));
-                        localStorage.setItem('cp_posts_v1', JSON.stringify(this.posts));
-                        localStorage.setItem('cp_ai_keys_v1', JSON.stringify(this.aiKeys));
-                        localStorage.setItem('cp_active_ai_key_id', this.activeAiKeyId);
+                        this.safeSetStorage('cp_platforms_v1', JSON.stringify(this.platforms));
+                        this.safeSetStorage('cp_formats_v1', JSON.stringify(this.formats));
+                        this.safeSetStorage('cp_posts_v1', JSON.stringify(this.posts));
+                        this.safeSetStorage('cp_ai_keys_v1', JSON.stringify(this.aiKeys));
+                        this.safeSetStorage('cp_active_ai_key_id', this.activeAiKeyId);
                     } catch (e) {
                         console.error('Storage quota exceeded:', e);
                         alert('Внимание: память браузера (localStorage) переполнена изображениями! Удалите старые посты.');
                     }
 
-                    if (this.githubToken) {
+                    if (this.githubToken && this.gistId) {
                         this.debouncedSyncGist();
                     }
                 },
@@ -1823,6 +1799,8 @@
                 },
 
                 closePostModal() {
+                    clearTimeout(this.saveTimeout);
+                    clearTimeout(this._syncTimer);
                     this.savePostInternal();
                     this.saveData();
                     this.openPostModal = false;
@@ -2200,8 +2178,8 @@ ${structure}
                 },
 
                 saveAiSettings() {
-                    localStorage.setItem('cp_ai_keys_v1', JSON.stringify(this.aiKeys));
-                    localStorage.setItem('cp_active_ai_key_id', this.activeAiKeyId);
+                    this.safeSetStorage('cp_ai_keys_v1', JSON.stringify(this.aiKeys));
+                    this.safeSetStorage('cp_active_ai_key_id', this.activeAiKeyId);
                     alert('Настройки ИИ сохранены!');
                     this.openSettingsModal = false;
                     this.saveData();
@@ -2315,8 +2293,8 @@ ${structure}
                 },
 
                 saveGithubSettings() {
-                    localStorage.setItem('cp_github_token', this.githubToken.trim());
-                    localStorage.setItem('cp_gist_id', this.gistId.trim());
+                    this.safeSetStorage('cp_github_token', this.githubToken.trim());
+                    this.safeSetStorage('cp_gist_id', this.gistId.trim());
                     alert('Настройки GitHub сохранены!');
                     this.openSettingsModal = false;
                     this.syncWithGist();
@@ -2335,28 +2313,26 @@ ${structure}
                                 let existing = gists.find(g => g.description === 'ContentPlannerData');
                                 if (existing) {
                                     this.gistId = existing.id;
-                                    localStorage.setItem('cp_gist_id', this.gistId);
+                                    this.safeSetStorage('cp_gist_id', this.gistId);
                                 }
                             }
                         }
 
-                        // 1. Try to PULL from Gist first if we have gistId
-                        if (this.gistId) {
+                        // 1. Pull from Gist only if local posts are empty
+                        if (this.gistId && this.posts.length === 0) {
                             let getRes = await fetch(`https://api.github.com/gists/${this.gistId}`, { headers });
                             if (getRes.ok) {
                                 let gistData = await getRes.json();
                                 if (gistData.files && gistData.files['content_plan.json']) {
                                     try {
                                         let remoteContent = JSON.parse(gistData.files['content_plan.json'].content);
-                                        if (remoteContent && remoteContent.posts) {
-                                            if (remoteContent.posts.length > 0 && (this.posts.length === 0 || remoteContent.updatedAt)) {
-                                                this.platforms = remoteContent.platforms || this.platforms;
-                                                this.formats = remoteContent.formats || this.formats;
-                                                this.posts = remoteContent.posts || this.posts;
-                                                localStorage.setItem('cp_platforms_v1', JSON.stringify(this.platforms));
-                                                localStorage.setItem('cp_formats_v1', JSON.stringify(this.formats));
-                                                localStorage.setItem('cp_posts_v1', JSON.stringify(this.posts));
-                                            }
+                                        if (remoteContent && remoteContent.posts && remoteContent.posts.length > 0) {
+                                            this.platforms = remoteContent.platforms || this.platforms;
+                                            this.formats = remoteContent.formats || this.formats;
+                                            this.posts = remoteContent.posts || this.posts;
+                                            this.safeSetStorage('cp_platforms_v1', JSON.stringify(this.platforms));
+                                            this.safeSetStorage('cp_formats_v1', JSON.stringify(this.formats));
+                                            this.safeSetStorage('cp_posts_v1', JSON.stringify(this.posts));
                                         }
                                     } catch(parseErr) {
                                         console.error('Error parsing remote gist content', parseErr);
@@ -2414,7 +2390,7 @@ ${structure}
                             if (res.ok) {
                                 let data = await res.json();
                                 this.gistId = data.id;
-                                localStorage.setItem('cp_gist_id', this.gistId);
+                                this.safeSetStorage('cp_gist_id', this.gistId);
                                 this.syncStatus = 'synced';
                             } else {
                                 this.syncStatus = 'error';
