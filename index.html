@@ -552,7 +552,7 @@
                         document.querySelectorAll('[data-block-key]').forEach(el => {
                             const key = el.getAttribute('data-block-key');
                             if (currentPost.blocks && currentPost.blocks[key]) {
-                                el.innerHTML = currentPost.blocks[key];
+                                el.innerHTML = fixImageWrappersInHtml(currentPost.blocks[key]);
                             } else {
                                 el.innerHTML = '';
                             }
@@ -1060,6 +1060,31 @@
 
     <!-- JavaScript Application Logic -->
     <script>
+        function fixImageWrappersInHtml(html) {
+            if (!html || typeof html !== 'string') return html || '';
+            if (!html.includes('group/img') && !html.includes('bg-red-500')) return html;
+            const temp = document.createElement('div');
+            temp.innerHTML = html;
+            const wrappers = temp.querySelectorAll('.group\\/img');
+            wrappers.forEach(wrapper => {
+                wrapper.className = 'relative my-1 max-w-[260px] mx-auto block group/img select-none';
+                const img = wrapper.querySelector('img');
+                if (img) {
+                    img.className = 'w-full h-auto rounded-xl border border-[#30363d] shadow-lg';
+                }
+                const btn = wrapper.querySelector('button');
+                if (btn) {
+                    btn.className = 'absolute top-2 right-2 w-7 h-7 bg-[#161b22]/80 hover:bg-[#21262d] text-zinc-400 hover:text-white border border-[#30363d] rounded-full flex items-center justify-center transition shadow-lg cursor-pointer opacity-80 hover:opacity-100';
+                    btn.title = 'Удалить фото';
+                    btn.innerHTML = `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
+                }
+            });
+            // Чистим HTML: убираем <br> сразу после </div> и схлопываем лишние переносы
+            return temp.innerHTML
+                .replace(/<\/div>\s*<br\s*\/?>/gi, '</div>')
+                .replace(/(<br\s*\/?>\s*){2,}/gi, '<br>');
+        }
+
         function contentPlannerApp() {
             return {
                 currentScreen: 'platforms', // platforms | platform_detail
@@ -1866,7 +1891,8 @@
                     for (let b of fmt.blocks) {
                         let val = post.blocks[b.key];
                         if (val && val.trim()) {
-                            let cleanVal = val.replace(/<br\s*\/?>/gi, '\n')
+                            let cleanVal = val.replace(/<div[^>]*group\/img[\s\S]*?<\/div>/gi, '')
+                                              .replace(/<br\s*\/?>/gi, '\n')
                                               .replace(/<\/div>/gi, '\n')
                                               .replace(/<div[^>]*>/gi, '')
                                               .replace(/<[^>]*>/g, '')
@@ -1886,7 +1912,8 @@
                     for (let b of fmt.blocks) {
                         let val = post.blocks[b.key];
                         if (val && val.trim()) {
-                            let cleanVal = val.replace(/<br\s*\/?>/gi, '\n')
+                            let cleanVal = val.replace(/<div[^>]*group\/img[\s\S]*?<\/div>/gi, '')
+                                              .replace(/<br\s*\/?>/gi, '\n')
                                               .replace(/<\/div>/gi, '\n')
                                               .replace(/<div[^>]*>/gi, '')
                                               .replace(/<[^>]*>/g, '')
@@ -2456,8 +2483,8 @@ ${structure}
                                 
                                 const wrapper = document.createElement('div');
                                 wrapper.contentEditable = 'false';
-                                wrapper.className = 'relative my-3 block w-full group/img select-none';
-                                wrapper.innerHTML = `<img src="${dataUrl}" class="w-full h-auto rounded-2xl border border-[#30363d] shadow-2xl" /><button type="button" onclick="const p = this.closest('.space-y-1') || this.closest('.space-y-2.5'); this.closest('.group\\\\/img').remove(); if (p) { const b = p.querySelector('[data-block-key]'); if (b) b.dispatchEvent(new Event('input')); }" class="absolute top-3 right-3 w-8 h-8 bg-red-500 hover:bg-red-600 text-white rounded-full flex items-center justify-center text-lg opacity-90 transition shadow-2xl cursor-pointer">✕</button>`;
+                                wrapper.className = 'relative my-1 max-w-[260px] mx-auto block group/img select-none';
+                                wrapper.innerHTML = `<img src="${dataUrl}" class="w-full h-auto rounded-xl border border-[#30363d] shadow-lg" /><button type="button" onclick="const p = this.closest('.space-y-1') || this.closest('.space-y-2.5') || this.closest('[contenteditable]'); this.closest('.group\\\\/img').remove(); if (p) { const b = p.querySelector('[data-block-key]') || (p.hasAttribute('data-block-key') ? p : null); if (b) b.dispatchEvent(new Event('input')); }" class="absolute top-2 right-2 w-7 h-7 bg-[#161b22]/80 hover:bg-[#21262d] text-zinc-400 hover:text-white border border-[#30363d] rounded-full flex items-center justify-center transition shadow-lg cursor-pointer opacity-80 hover:opacity-100" title="Удалить фото"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>`;
                                 
                                 let range;
                                 if (sel.rangeCount > 0) {
@@ -2469,13 +2496,15 @@ ${structure}
                                 }
                                 
                                 range.insertNode(wrapper);
-                                const br = document.createElement('br');
                                 range.setStartAfter(wrapper);
-                                range.insertNode(br);
-                                range.setStartAfter(br);
                                 range.collapse(true);
                                 sel.removeAllRanges();
                                 sel.addRange(range);
+                                
+                                // Убираем <br> сразу после картинки и схлопываем двойные переносы
+                                blockEl.innerHTML = blockEl.innerHTML
+                                    .replace(/<\/div>\s*<br\s*\/?>/gi, '</div>')
+                                    .replace(/(<br\s*\/?>\s*){2,}/gi, '<br>');
                                 
                                 this.currentPost.blocks[blockKey] = blockEl.innerHTML;
                                 this.saveData();
