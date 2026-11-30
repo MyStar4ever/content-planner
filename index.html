@@ -1085,6 +1085,16 @@
                 .replace(/(<br\s*\/?>\s*){2,}/gi, '<br>');
         }
 
+        function getCleanText(html) {
+            if (!html) return '';
+            const temp = document.createElement('div');
+            // Сначала убираем наши блоки с картинками целиком, чтобы они не давали мусора
+            let cleanHtml = html.replace(/<div[^>]*group\/img[\s\S]*?<\/div>/gi, ' ');
+            temp.innerHTML = cleanHtml;
+            // innerText возвращает текст так, как его видит пользователь (без тегов)
+            return temp.innerText || temp.textContent || '';
+        }
+
         function contentPlannerApp() {
             return {
                 currentScreen: 'platforms', // platforms | platform_detail
@@ -1402,16 +1412,17 @@
 
                 stripHtml(html) {
                     if (!html) return '';
-                    let tmp = html.replace(/<img[^>]*>/gi, ' [Фото] ');
-                    tmp = tmp.replace(/✕/g, ''); // Удаляем символ кнопки удаления из превью
-                    return tmp.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+                    let tmp = html.replace(/<div[^>]*group\/img[\s\S]*?<\/div>/gi, ' [Фото] ');
+                    const temp = document.createElement('div');
+                    temp.innerHTML = tmp;
+                    return (temp.innerText || temp.textContent || '').replace(/\s+/g, ' ').trim();
                 },
 
                 getBlockWordCount(text) {
                     if (!text) return 0;
-                    const cleanText = text.replace(/<[^>]*>/g, ' ').replace(/✕/g, '').replace(/&nbsp;/g, ' ').trim();
+                    const cleanText = getCleanText(text).trim();
                     if (!cleanText) return 0;
-                    return cleanText.split(/\s+/).filter(Boolean).length;
+                    return cleanText.split(/\s+/).filter(word => word.length > 0).length;
                 },
 
                 get syncStatusClass() {
@@ -1927,9 +1938,12 @@
 
                 formatWordCountInfo(text) {
                     if (!text) return '';
-                    const trimmed = text.trim();
-                    if (!trimmed) return '';
-                    const words = trimmed.split(/\s+/).filter(Boolean).length;
+                    // Если это HTML (начинается с < или содержит теги), чистим его
+                    const isHtml = /<[a-z][\s\S]*>/i.test(text);
+                    const cleanText = isHtml ? getCleanText(text).trim() : text.trim();
+                    
+                    if (!cleanText) return '';
+                    const words = cleanText.split(/\s+/).filter(word => word.length > 0).length;
                     if (words === 0) return '';
                     
                     // ~130 words per minute -> ~2.16 words per sec
