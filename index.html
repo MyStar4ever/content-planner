@@ -2346,7 +2346,7 @@ ${structure}
                     if (!this.githubToken) return;
                     this.syncStatus = 'syncing';
                     try {
-                        const headers = { 'Authorization': `Bearer ${this.githubToken.trim()}` };
+                        const headers = { 'Authorization': `token ${this.githubToken.trim()}` };
 
                         if (!this.gistId) {
                             let res = await fetch('https://api.github.com/gists', { headers });
