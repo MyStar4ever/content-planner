@@ -2360,18 +2360,38 @@ ${structure}
                             }
                         }
 
-                        // 1. Pull from Gist only if local posts are empty
-                        if (this.gistId && this.posts.length === 0) {
+                        // 1. Always pull from Gist and smart merge
+                        if (this.gistId) {
                             let getRes = await fetch(`https://api.github.com/gists/${this.gistId}`, { headers });
                             if (getRes.ok) {
                                 let gistData = await getRes.json();
                                 if (gistData.files && gistData.files['content_plan.json']) {
                                     try {
                                         let remoteContent = JSON.parse(gistData.files['content_plan.json'].content);
-                                        if (remoteContent && remoteContent.posts && remoteContent.posts.length > 0) {
-                                            this.platforms = remoteContent.platforms || this.platforms;
-                                            this.formats = remoteContent.formats || this.formats;
-                                            this.posts = remoteContent.posts || this.posts;
+                                        if (remoteContent && Array.isArray(remoteContent.posts)) {
+                                            const map = new Map();
+                                            this.posts.forEach(p => map.set(p.id, p));
+                                            remoteContent.posts.forEach(rp => {
+                                                if (!map.has(rp.id)) {
+                                                    map.set(rp.id, rp);
+                                                } else {
+                                                    const lp = map.get(rp.id);
+                                                    const lTime = new Date(lp.updatedAt || lp.createdAt || 0).getTime();
+                                                    const rTime = new Date(rp.updatedAt || rp.createdAt || 0).getTime();
+                                                    if (rTime > lTime) {
+                                                        map.set(rp.id, rp);
+                                                    }
+                                                }
+                                            });
+                                            this.posts = Array.from(map.values()).sort((a,b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+
+                                            if (Array.isArray(remoteContent.platforms) && remoteContent.platforms.length > 0) {
+                                                this.platforms = remoteContent.platforms;
+                                            }
+                                            if (Array.isArray(remoteContent.formats) && remoteContent.formats.length > 0) {
+                                                this.formats = remoteContent.formats;
+                                            }
+
                                             this.safeSetStorage('cp_platforms_v1', JSON.stringify(this.platforms));
                                             this.safeSetStorage('cp_formats_v1', JSON.stringify(this.formats));
                                             this.safeSetStorage('cp_posts_v1', JSON.stringify(this.posts));
@@ -2383,7 +2403,7 @@ ${structure}
                             }
                         }
 
-                        // 2. PUSH local state to Gist
+                        // 2. PUSH merged state to Gist
                         const payload = {
                             platforms: this.platforms,
                             formats: this.formats,
