@@ -2362,7 +2362,7 @@ ${structure}
 
                         // 1. Always pull from Gist and smart merge
                         if (this.gistId) {
-                            let getRes = await fetch(`https://api.github.com/gists/${this.gistId}`, { headers });
+                            let getRes = await fetch(`https://api.github.com/gists/${this.gistId}?t=${Date.now()}`, { headers });
                             if (getRes.ok) {
                                 let gistData = await getRes.json();
                                 if (gistData.files && gistData.files['content_plan.json']) {
