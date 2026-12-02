@@ -58,7 +58,7 @@
 <body class="h-screen overflow-hidden bg-black text-white font-sans antialiased" x-data="contentPlannerApp()" x-init="initApp()">
 
     <!-- Header (Transparent & Floating) -->
-    <header class="fixed top-0 left-0 right-0 z-40 bg-transparent px-4 flex items-center justify-between" style="padding-top: env(safe-area-inset-top, 0px); height: calc(env(safe-area-inset-top, 0px) + 48px);">
+    <header class="fixed top-0 left-0 right-0 z-40 bg-transparent px-4 flex items-center justify-between" style="height: 48px;">
         <div class="flex items-center space-x-2">
             <template x-if="currentScreen !== 'platforms'">
                 <button @click="navigateBack()" class="text-zinc-300 bg-[#161b22]/80 hover:bg-[#21262d] border border-[#30363d] transition p-2 rounded-full shadow-lg active:scale-95">
@@ -562,13 +562,13 @@
          class="fixed inset-0 z-50 bg-black flex flex-col modal-enter" x-cloak>
         
         <!-- Header (Fixed & Original Style) -->
-        <div class="fixed top-0 left-0 right-0 z-[60] bg-transparent px-4 flex items-center justify-between" style="padding-top: env(safe-area-inset-top, 0px); height: calc(env(safe-area-inset-top, 0px) + 48px);">
+        <div class="fixed top-0 left-0 right-0 z-[60] bg-transparent px-4 flex items-center justify-between" style="height: 48px;">
             <button @click="closePostModal()" class="text-zinc-300 bg-[#161b22]/80 hover:bg-[#21262d] border border-[#30363d] transition p-2 rounded-full shadow-lg active:scale-95">
                 <i data-lucide="chevron-left" class="w-5 h-5"></i>
             </button>
         </div>
 
-        <div class="flex-1 overflow-y-auto px-4" style="padding-top: calc(env(safe-area-inset-top, 0px) + 60px);">
+        <div class="flex-1 overflow-y-auto px-4" style="padding-top: 60px;">
             <div class="max-w-md mx-auto space-y-5 pb-20">
                 
                 <!-- Post Title & Format Selector -->
