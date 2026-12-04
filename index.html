@@ -624,6 +624,12 @@
                                  @keyup="saveBlockSelection(blockDef.key); currentPost.blocks[blockDef.key] = $el.innerHTML; debouncedSave()"
                                  @mouseup="saveBlockSelection(blockDef.key)"
                                  @input="currentPost.blocks[blockDef.key] = $el.innerHTML; debouncedSave()"
+                                 @paste.prevent="
+                                     const text = $event.clipboardData.getData('text/plain');
+                                     document.execCommand('insertText', false, text);
+                                     currentPost.blocks[blockDef.key] = $el.innerHTML;
+                                     debouncedSave();
+                                 "
                                  class="w-full min-h-[90px] px-3.5 py-3 rounded-xl bg-transparent text-white text-xs border border-[#30363d] focus:border-zinc-500 outline-none overflow-y-auto"></div>
                         </div>
                     </template>
