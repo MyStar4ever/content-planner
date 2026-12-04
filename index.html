@@ -621,9 +621,24 @@
                                  :data-block-key="blockDef.key"
                                  placeholder="Введите текст..."
                                  @focus="saveBlockSelection(blockDef.key)"
-                                 @keyup="saveBlockSelection(blockDef.key); currentPost.blocks[blockDef.key] = $el.innerHTML; debouncedSave()"
+                                 @keydown.enter.prevent="
+                                     const selection = window.getSelection();
+                                     if (selection.rangeCount > 0) {
+                                         const range = selection.getRangeAt(0);
+                                         range.deleteContents();
+                                         const br = document.createElement('br');
+                                         range.insertNode(br);
+                                         range.setStartAfter(br);
+                                         range.setEndAfter(br);
+                                         selection.removeAllRanges();
+                                         selection.addRange(range);
+                                     }
+                                     currentPost.blocks[blockDef.key] = $el.innerHTML.replace(/<br\s*\/?>\s+/gi, '<br>').replace(/<div>\s+/gi, '<div>');
+                                     debouncedSave();
+                                 "
+                                 @keyup="saveBlockSelection(blockDef.key); currentPost.blocks[blockDef.key] = $el.innerHTML.replace(/<br\s*\/?>\s+/gi, '<br>').replace(/<div>\s+/gi, '<div>'); debouncedSave()"
                                  @mouseup="saveBlockSelection(blockDef.key)"
-                                 @input="currentPost.blocks[blockDef.key] = $el.innerHTML; debouncedSave()"
+                                 @input="currentPost.blocks[blockDef.key] = $el.innerHTML.replace(/<br\s*\/?>\s+/gi, '<br>').replace(/<div>\s+/gi, '<div>'); debouncedSave()"
                                  @paste.prevent="
                                      const clipboardData = $event.clipboardData || window.clipboardData;
                                      const text = clipboardData.getData('text/plain');
@@ -638,7 +653,7 @@
                                          selection.removeAllRanges();
                                          selection.addRange(range);
                                      }
-                                     currentPost.blocks[blockDef.key] = $el.innerHTML;
+                                     currentPost.blocks[blockDef.key] = $el.innerHTML.replace(/<br\s*\/?>\s+/gi, '<br>').replace(/<div>\s+/gi, '<div>');
                                      debouncedSave();
                                  "
                                  class="w-full min-h-[90px] px-3.5 py-3 rounded-xl bg-transparent text-white text-xs border border-[#30363d] focus:border-zinc-500 outline-none overflow-y-auto"></div>
