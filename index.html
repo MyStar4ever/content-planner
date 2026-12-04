@@ -283,7 +283,7 @@
                                          <template x-for="(val, blockKey) in post.blocks" :key="blockKey">
                                              <div class="text-xs cursor-pointer hover:bg-[#21262d] p-1.5 rounded-xl transition group/block" @click="editPost(post)" x-show="val && stripHtml(val).trim().length > 0" title="Нажмите, чтобы открыть редактор">
                                                  <span class="font-bold text-zinc-500 mr-1.5 group-hover/block:text-zinc-400" x-text="getBlockLabel(post.formatId, blockKey) + ':'"></span>
-                                                 <span class="text-zinc-300 group-hover/block:text-white" x-text="stripHtml(val)"></span>
+                                                 <span class="text-zinc-300 group-hover/block:text-white whitespace-pre-wrap" x-text="getCleanText(val)"></span>
                                              </div>
                                          </template>
                                      </div>
@@ -1934,9 +1934,10 @@
                             let cleanVal = val.replace(/<div[^>]*group\/img[\s\S]*?<\/div>/gi, '')
                                               .replace(/<br\s*\/?>/gi, '\n')
                                               .replace(/<\/div>/gi, '\n')
+                                              .replace(/<\/p>/gi, '\n')
                                               .replace(/<div[^>]*>/gi, '')
+                                              .replace(/<p[^>]*>/gi, '')
                                               .replace(/<[^>]*>/g, '')
-                                              .replace(/\n\s*\n/g, '\n')
                                               .trim();
                             if (cleanVal) textParts.push(cleanVal);
                         }
@@ -1955,9 +1956,10 @@
                             let cleanVal = val.replace(/<div[^>]*group\/img[\s\S]*?<\/div>/gi, '')
                                               .replace(/<br\s*\/?>/gi, '\n')
                                               .replace(/<\/div>/gi, '\n')
+                                              .replace(/<\/p>/gi, '\n')
                                               .replace(/<div[^>]*>/gi, '')
+                                              .replace(/<p[^>]*>/gi, '')
                                               .replace(/<[^>]*>/g, '')
-                                              .replace(/\n\s*\n/g, '\n')
                                               .trim();
                             if (cleanVal) textParts.push(cleanVal);
                         }
