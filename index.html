@@ -168,16 +168,13 @@
                     <h2 class="text-lg font-bold text-white">База данных маркетинга</h2>
                 </div>
 
-                <!-- Tabs: Product / Segments / Observations -->
+                <!-- Tabs: Product / Segments -->
                 <div class="flex items-center space-x-4">
                     <button @click="marketingTab = 'product'" :class="marketingTab === 'product' ? 'text-white font-bold' : 'text-zinc-500'" class="text-xs transition">
                         Продукт
                     </button>
                     <button @click="marketingTab = 'segments'" :class="marketingTab === 'segments' ? 'text-white font-bold' : 'text-zinc-500'" class="text-xs transition">
-                        Сегменты и Аватары
-                    </button>
-                    <button @click="marketingTab = 'observations'" :class="marketingTab === 'observations' ? 'text-white font-bold' : 'text-zinc-500'" class="text-xs transition">
-                        Наблюдения
+                        Сегменты и Аватары (<span x-text="avatars.length"></span>)
                     </button>
                 </div>
 
@@ -231,17 +228,20 @@
                                     <!-- Avatars for this segment -->
                                     <div class="space-y-2 border-t border-[#30363d] pt-4">
                                         <div class="flex items-center justify-between">
-                                            <span class="text-[10px] text-zinc-500 font-bold uppercase">Аватары</span>
+                                            <span class="text-[10px] text-zinc-500 font-bold uppercase">Аватары в сегменте</span>
                                             <button @click="openAddAvatarModal(s.id)" class="text-[10px] text-amber-400 font-bold hover:underline">+ Добавить аватара</button>
                                         </div>
                                         
-                                        <div class="grid grid-cols-1 gap-2">
+                                        <div class="grid grid-cols-1 gap-3">
                                             <template x-for="a in getAvatarsBySegment(s.id)" :key="a.id">
-                                                <div class="p-3 rounded-xl bg-[#0d1117] border border-[#30363d] space-y-2" x-data="{ expanded: false }">
+                                                <div class="p-3.5 rounded-xl bg-[#0d1117] border border-[#30363d] space-y-3" x-data="{ expanded: true }">
                                                     <div class="flex items-center justify-between">
-                                                        <div @click="expanded = !expanded" class="flex items-center space-x-2 cursor-pointer">
-                                                            <div class="w-7 h-7 rounded-full bg-[#21262d] flex items-center justify-center text-[10px] font-bold text-white border border-[#30363d]" x-text="a.name.charAt(0)"></div>
-                                                            <span class="text-xs font-bold text-white" x-text="a.name"></span>
+                                                        <div @click="expanded = !expanded" class="flex items-center space-x-2.5 cursor-pointer">
+                                                            <div class="w-7 h-7 rounded-full bg-amber-400/20 flex items-center justify-center text-[11px] font-bold text-amber-400 border border-amber-400/30" x-text="a.name.charAt(0)"></div>
+                                                            <div>
+                                                                <span class="text-xs font-bold text-white" x-text="a.name"></span>
+                                                                <span class="text-[10px] text-zinc-500 block" x-text="a.description"></span>
+                                                            </div>
                                                         </div>
                                                         <div class="flex items-center space-x-1.5">
                                                             <button @click="editAvatar(a)" class="px-2 py-1 rounded bg-[#21262d] text-zinc-300 hover:text-white text-[10px] font-bold flex items-center space-x-1 transition">
@@ -251,51 +251,78 @@
                                                             <button @click="deleteAvatar(a.id)" class="p-1 text-zinc-500 hover:text-red-400 transition" title="Удалить"><i data-lucide="trash-2" class="w-3.5 h-3.5 pointer-events-none"></i></button>
                                                         </div>
                                                     </div>
-                                                    <div x-show="expanded" x-transition class="space-y-2 pt-2 text-[11px]">
-                                                        <p class="text-zinc-400"><strong class="text-zinc-300">Описание:</strong> <span x-text="a.description"></span></p>
-                                                        <template x-if="a.pains"><p class="text-zinc-400"><strong class="text-zinc-300">Боли:</strong> <span x-text="a.pains"></span></p></template>
-                                                        <template x-if="a.needs"><p class="text-zinc-400"><strong class="text-zinc-300">Потребности:</strong> <span x-text="a.needs"></span></p></template>
-                                                        <template x-if="a.triggers"><p class="text-zinc-400"><strong class="text-zinc-300">Триггеры:</strong> <span x-text="a.triggers"></span></p></template>
-                                                    </div>
+
+                                                    <!-- Rich Avatar Attributes Lists -->
+                                                    <div x-show="expanded" x-transition class="space-y-2.5 pt-2 border-t border-[#21262d] text-xs">
+                                                        <!-- Pains -->
+                                                        <template x-if="a.pains && (Array.isArray(a.pains) ? a.pains.length > 0 : a.pains.trim())">
+                                                            <div class="space-y-1">
+                                                                <span class="text-[10px] font-bold text-red-400 uppercase tracking-wider block">Боли и проблемы:</span>
+                                                                <template x-for="line in splitLines(a.pains)" :key="line">
+                                                                    <div class="text-zinc-300 pl-2 border-l-2 border-red-500/40 py-0.5" x-text="line"></div>
+                                                                </template>
+                                                            </div>
+                                                        </template>
+
+                                                        <!-- Needs -->
+                                                        <template x-if="a.needs && (Array.isArray(a.needs) ? a.needs.length > 0 : a.needs.trim())">
+                                                            <div class="space-y-1">
+                                                                <span class="text-[10px] font-bold text-cyan-400 uppercase tracking-wider block">Потребности и желания:</span>
+                                                                <template x-for="line in splitLines(a.needs)" :key="line">
+                                                                    <div class="text-zinc-300 pl-2 border-l-2 border-cyan-500/40 py-0.5" x-text="line"></div>
+                                                                </template>
+                                                            </div>
+                                                        </template>
+
+                                                        <!-- Fears -->
+                                                        <template x-if="a.fears && (Array.isArray(a.fears) ? a.fears.length > 0 : a.fears.trim())">
+                                                            <div class="space-y-1">
+                                                                <span class="text-[10px] font-bold text-purple-400 uppercase tracking-wider block">Страхи и сомнения:</span>
+                                                                <template x-for="line in splitLines(a.fears)" :key="line">
+                                                                    <div class="text-zinc-300 pl-2 border-l-2 border-purple-500/40 py-0.5" x-text="line"></div>
+                                                                </template>
+                                                            </div>
+                                                        </template>
+
+                                                        <!-- Objections -->
+                                                        <template x-if="a.objections && (Array.isArray(a.objections) ? a.objections.length > 0 : a.objections.trim())">
+                                                            <div class="space-y-1">
+                                                                <span class="text-[10px] font-bold text-pink-400 uppercase tracking-wider block">Возражения:</span>
+                                                                <template x-for="line in splitLines(a.objections)" :key="line">
+                                                                    <div class="text-zinc-300 pl-2 border-l-2 border-pink-500/40 py-0.5" x-text="line"></div>
+                                                                </template>
+                                                            </div>
+                                                        </template>
+
+                                                        <!-- Triggers -->
+                                                        <template x-if="a.triggers && (Array.isArray(a.triggers) ? a.triggers.length > 0 : a.triggers.trim())">
+                                                            <div class="space-y-1">
+                                                                <span class="text-[10px] font-bold text-emerald-400 uppercase tracking-wider block">Триггеры для покупки:</span>
+                                                                <template x-for="line in splitLines(a.triggers)" :key="line">
+                                                                    <div class="text-zinc-300 pl-2 border-l-2 border-emerald-500/40 py-0.5" x-text="line"></div>
+                                                                </template>
+                                                            </div>
+                                                        </template>
+
+                                                        <!-- Quotes -->
+                                                        <template x-if="a.quotes && (Array.isArray(a.quotes) ? a.quotes.length > 0 : a.quotes.trim())">
+                                                            <div class="space-y-1">
+                                                                <span class="text-[10px] font-bold text-amber-400 uppercase tracking-wider block">Реальные цитаты (как говорят):</span>
+                                                                <template x-for="line in splitLines(a.quotes)" :key="line">
+                                                                    <div class="text-zinc-300 italic pl-2 border-l-2 border-amber-500/40 py-0.5" x-text="'«' + line.replace(/^«|»$/g, '') + '»'"></div>
+                                                                </template>
+                                                            </div>
+                                                        </template>
+                                                            </div>
+                                                        </div>
+                                                    </template>
                                                 </div>
-                                            </template>
+                                            </div>
                                         </div>
-                                    </div>
+                                    </template>
                                 </div>
-                            </template>
-                        </div>
-                    </div>
-                </template>
-
-                <!-- TAB: OBSERVATIONS -->
-                <template x-if="marketingTab === 'observations'">
-                    <div class="space-y-4">
-                        <div class="flex justify-end">
-                            <button @click="openAddObservationModal()" class="px-3 py-2 rounded-xl bg-[#21262d] hover:bg-[#30363d] text-amber-400 text-[10px] font-bold border border-[#30363d] flex items-center space-x-1.5">
-                                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-                                <span>Добавить наблюдение</span>
-                            </button>
-                        </div>
-
-                        <div class="space-y-3">
-                            <template x-for="o in observations" :key="o.id">
-                                <div class="p-4 rounded-2xl bg-[#161b22] border border-[#30363d] space-y-3">
-                                    <div class="flex items-center justify-between">
-                                        <span class="px-2 py-0.5 rounded text-[9px] font-bold bg-[#21262d] text-cyan-400 uppercase border border-[#30363d]" x-text="o.category || 'Наблюдение'"></span>
-                                        <div class="flex items-center space-x-2">
-                                            <button @click="editObservation(o)" class="p-1 text-zinc-500 hover:text-white transition"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i></button>
-                                            <button @click="deleteObservation(o.id)" class="p-1 text-zinc-500 hover:text-red-400 transition"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
-                                        </div>
-                                    </div>
-                                    <p class="text-xs text-white leading-relaxed whitespace-pre-wrap" x-text="o.text"></p>
-                                    <div class="flex flex-wrap gap-1 mt-2">
-                                        <template x-for="avaId in o.avatarIds" :key="avaId">
-                                            <span class="px-1.5 py-0.5 rounded-[4px] bg-[#0d1117] text-[9px] text-zinc-400 border border-[#30363d]" x-text="getAvatarName(avaId)"></span>
-                                        </template>
-                                    </div>
-                                </div>
-                            </template>
-                        </div>
+                            </div>
+                        </template>
                     </div>
                 </template>
             </div>
@@ -722,7 +749,7 @@
                         <div class="grid grid-cols-2 gap-2">
                             <div>
                                 <label class="text-[10px] text-zinc-500 font-bold uppercase">Сегмент ЦА</label>
-                                <select x-model="currentPost.targetSegmentId" @change="currentPost.targetAvatarId = ''; debouncedSave()" class="w-full mt-1 px-2 py-2 rounded-lg bg-transparent text-white text-[11px] border border-[#30363d] outline-none">
+                                <select x-model="currentPost.targetSegmentId" @change="currentPost.targetAvatarId = ''; currentPost.selectedInsights = []; debouncedSave()" class="w-full mt-1 px-2 py-2 rounded-lg bg-transparent text-white text-[11px] border border-[#30363d] outline-none">
                                     <option value="">Выберите сегмент...</option>
                                     <template x-for="s in segments" :key="s.id">
                                         <option :value="s.id" x-text="s.name"></option>
@@ -731,7 +758,7 @@
                             </div>
                             <div>
                                 <label class="text-[10px] text-zinc-500 font-bold uppercase">Аватар</label>
-                                <select x-model="currentPost.targetAvatarId" @change="debouncedSave()" class="w-full mt-1 px-2 py-2 rounded-lg bg-transparent text-white text-[11px] border border-[#30363d] outline-none">
+                                <select x-model="currentPost.targetAvatarId" @change="currentPost.selectedInsights = []; debouncedSave()" class="w-full mt-1 px-2 py-2 rounded-lg bg-transparent text-white text-[11px] border border-[#30363d] outline-none">
                                     <option value="">Выберите аватара...</option>
                                     <template x-for="a in getAvatarsBySegment(currentPost.targetSegmentId)" :key="a.id">
                                         <option :value="a.id" x-text="a.name"></option>
@@ -739,10 +766,64 @@
                                 </select>
                             </div>
                         </div>
-                        <div>
-                            <label class="text-[10px] text-zinc-500 font-bold uppercase">Боль / Потребность / Инсайт</label>
-                            <textarea x-model="currentPost.targetInsight" 
-                                      placeholder="На какой боли или потребности аватара делаем акцент..." 
+                        <div class="space-y-2" x-data="{ insightDropdownOpen: false }">
+                            <label class="text-[10px] text-zinc-500 font-bold uppercase">Боли / Потребности / Цитаты аватара</label>
+
+                            <template x-if="!currentPost.targetAvatarId">
+                                <div class="text-[11px] text-zinc-500 italic p-2 rounded-lg bg-[#0d1117] border border-[#30363d]">
+                                    Сначала выберите сегмент и аватар выше.
+                                </div>
+                            </template>
+
+                            <template x-if="currentPost.targetAvatarId">
+                                <div class="relative" @click.away="insightDropdownOpen = false">
+                                    <button type="button" @click="insightDropdownOpen = !insightDropdownOpen"
+                                            class="w-full min-h-10 flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-[#0d1117] border border-[#30363d] text-left hover:border-zinc-500 transition">
+                                        <span class="flex-1 flex flex-wrap gap-1.5">
+                                            <template x-for="ins in getAvatarInsightsList().filter(item => Array.isArray(currentPost.selectedInsights) && currentPost.selectedInsights.includes(item.full))" :key="ins.full">
+                                                <span @click.stop="currentPost.selectedInsights = currentPost.selectedInsights.filter(value => value !== ins.full); debouncedSave()"
+                                                      title="Убрать выбранный пункт"
+                                                      class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#21262d] border border-[#3b434d] text-[10px] text-zinc-200 cursor-pointer hover:border-zinc-500">
+                                                    <span x-text="ins.text"></span>
+                                                    <span class="text-zinc-500">×</span>
+                                                </span>
+                                            </template>
+                                            <span x-show="!Array.isArray(currentPost.selectedInsights) || currentPost.selectedInsights.length === 0" class="text-[11px] text-zinc-500 py-1">Выбрать боли, потребности и цитаты...</span>
+                                        </span>
+                                        <i data-lucide="chevron-down" class="w-4 h-4 shrink-0 text-zinc-500"></i>
+                                    </button>
+
+                                    <div x-show="insightDropdownOpen" x-transition x-cloak
+                                         class="absolute left-0 right-0 top-full mt-1 z-50 max-h-56 overflow-y-auto p-1.5 rounded-xl bg-[#161b22] border border-[#30363d] shadow-2xl">
+                                        <template x-for="ins in getAvatarInsightsList()" :key="ins.full">
+                                            <button type="button"
+                                                    @click.stop="
+                                                        if (!Array.isArray(currentPost.selectedInsights)) currentPost.selectedInsights = [];
+                                                        const idx = currentPost.selectedInsights.indexOf(ins.full);
+                                                        if (idx > -1) currentPost.selectedInsights.splice(idx, 1);
+                                                        else currentPost.selectedInsights.push(ins.full);
+                                                        debouncedSave();
+                                                    "
+                                                    class="w-full flex items-start gap-2.5 px-2.5 py-2 rounded-lg text-left hover:bg-[#21262d] transition">
+                                                <span class="mt-0.5 w-4 h-4 shrink-0 rounded border flex items-center justify-center"
+                                                      :class="Array.isArray(currentPost.selectedInsights) && currentPost.selectedInsights.includes(ins.full) ? 'bg-zinc-200 border-zinc-200 text-black' : 'border-zinc-600 text-transparent'">
+                                                    <span class="text-[10px] font-bold">✓</span>
+                                                </span>
+                                                <span class="min-w-0">
+                                                    <span class="block text-[9px] uppercase tracking-wide text-zinc-500" x-text="ins.category"></span>
+                                                    <span class="block text-[11px] text-zinc-200" x-text="ins.text"></span>
+                                                </span>
+                                            </button>
+                                        </template>
+                                        <div x-show="getAvatarInsightsList().length === 0" class="px-2.5 py-3 text-[11px] text-zinc-500 text-center">
+                                            У этого аватара пока не заполнены боли, потребности или цитаты.
+                                        </div>
+                                    </div>
+                                </div>
+                            </template>
+
+                            <textarea x-model="currentPost.targetInsight"
+                                      placeholder="Или введите свой инсайт..."
                                       @input="autoResize($el); debouncedSave()"
                                       class="w-full mt-1 px-2 py-2 rounded-lg bg-transparent text-white text-[11px] border border-[#30363d] focus:border-zinc-500 outline-none resize-none overflow-hidden"></textarea>
                         </div>
@@ -1287,15 +1368,15 @@
 
     <!-- ================= MODAL: MARKETING AVATAR ================= -->
     <div x-show="openAvatarModal" class="fixed inset-0 z-[70] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto" x-cloak>
-        <div @click.away="openAvatarModal = false" class="w-full max-w-md bg-[#161b22] border border-[#30363d] rounded-3xl p-5 space-y-4 shadow-2xl modal-enter my-8">
+        <div @click.away="openAvatarModal = false" class="w-full max-w-lg bg-[#161b22] border border-[#30363d] rounded-3xl p-5 space-y-4 shadow-2xl modal-enter my-8">
             <div class="flex items-center justify-between pb-2 border-b border-[#30363d]">
                 <h3 class="text-base font-bold text-white" x-text="currentAvatar.id ? 'Редактировать аватара' : 'Новый аватар'"></h3>
                 <button @click="openAvatarModal = false" class="p-1.5 rounded-xl bg-[#21262d] text-zinc-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
             </div>
             <div class="space-y-4 max-h-[70vh] overflow-y-auto pr-2">
                 <div>
-                    <label class="text-xs text-zinc-400">Имя / Краткое описание</label>
-                    <input type="text" x-model="currentAvatar.name" placeholder="напр. Елена, 34 года" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-[#0d1117] text-white text-xs border border-[#30363d] outline-none">
+                    <label class="text-xs text-zinc-400">Имя / Краткое описание аватара</label>
+                    <input type="text" x-model="currentAvatar.name" placeholder="напр. Елена, 34 года, коуч-новичок" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-[#0d1117] text-white text-xs border border-[#30363d] outline-none">
                 </div>
                 <div>
                     <label class="text-xs text-zinc-400">Сегмент</label>
@@ -1306,19 +1387,49 @@
                         </template>
                     </select>
                 </div>
-                <div class="grid grid-cols-1 gap-3">
-                    <template x-for="field in [
-                        { key: 'description', label: 'Общее описание (кто он/она)', placeholder: '' },
-                        { key: 'pains', label: 'Боли и проблемы', placeholder: '' },
-                        { key: 'needs', label: 'Потребности и желания', placeholder: '' },
-                        { key: 'fears', label: 'Страхи и сомнения', placeholder: '' },
-                        { key: 'objections', label: 'Возражения', placeholder: '' },
-                        { key: 'triggers', label: 'Триггеры для покупки/действия', placeholder: '' },
-                        { key: 'quotes', label: 'Реальные высказывания / цитаты', placeholder: '' }
-                    ]" :key="field.key">
-                        <div>
-                            <label class="text-[10px] text-zinc-500 font-bold uppercase" x-text="field.label"></label>
-                            <textarea x-model="currentAvatar[field.key]" :placeholder="field.placeholder" class="w-full mt-1 px-3 py-2 rounded-xl bg-[#0d1117] text-white text-xs border border-[#30363d] outline-none resize-none min-h-[60px]"></textarea>
+                <div>
+                    <label class="text-xs text-zinc-400">Общее описание (кто он/она)</label>
+                    <textarea x-model="currentAvatar.description" placeholder="Пару слов о портрете..." class="w-full mt-1 px-3 py-2 rounded-xl bg-[#0d1117] text-white text-xs border border-[#30363d] outline-none resize-none h-16"></textarea>
+                </div>
+
+                <!-- Dynamic List Attributes -->
+                <div class="space-y-4 pt-2 border-t border-[#30363d]">
+                    <template x-for="attr in [
+                        { key: 'pains', label: 'Боли и проблемы', placeholder: 'Добавить боль...' },
+                        { key: 'needs', label: 'Потребности и желания', placeholder: 'Добавить потребность...' },
+                        { key: 'fears', label: 'Страхи и сомнения', placeholder: 'Добавить страх...' },
+                        { key: 'objections', label: 'Возражения', placeholder: 'Добавить возражение...' },
+                        { key: 'triggers', label: 'Триггеры для покупки', placeholder: 'Добавить триггер...' },
+                        { key: 'quotes', label: 'Реальные цитаты (как говорят)', placeholder: 'Добавить цитату...' }
+                    ]" :key="attr.key">
+                        <div class="space-y-2 p-3 rounded-2xl bg-[#0d1117] border border-[#30363d]" x-data="{ tempVal: '' }">
+                            <label class="text-xs font-bold text-zinc-300 block" x-text="attr.label"></label>
+                            
+                            <!-- Items List -->
+                            <div class="space-y-1.5">
+                                <template x-for="(item, idx) in (currentAvatar[attr.key] || [])" :key="idx">
+                                    <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-[#161b22] border border-[#30363d] text-xs text-zinc-200">
+                                        <span class="flex-1" x-text="item"></span>
+                                        <button @click="removeAvatarItem(attr.key, idx)" class="text-zinc-500 hover:text-red-400 p-1" title="Удалить пункт">
+                                            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                                        </button>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <!-- Add new item input -->
+                            <div class="flex items-center space-x-2 pt-1">
+                                <input type="text" 
+                                       x-model="tempVal" 
+                                       @keydown.enter.prevent="addAvatarItem(attr.key, tempVal); tempVal = ''"
+                                       :placeholder="attr.placeholder" 
+                                       class="flex-1 px-3 py-2 rounded-xl bg-[#161b22] text-white text-xs border border-[#30363d] outline-none">
+                                <button @click="addAvatarItem(attr.key, tempVal); tempVal = ''" 
+                                        type="button"
+                                        class="px-3 py-2 rounded-xl bg-[#21262d] hover:bg-[#30363d] text-amber-400 text-xs font-bold transition border border-[#30363d] shrink-0">
+                                    + Добавить
+                                </button>
+                            </div>
                         </div>
                     </template>
                 </div>
@@ -1326,40 +1437,6 @@
             <button @click="saveAvatar()" class="w-full py-3 rounded-xl bg-[#21262d] hover:bg-[#30363d] text-white font-semibold text-xs transition border border-[#30363d]">
                 Сохранить аватара
             </button>
-        </div>
-    </div>
-
-    <!-- ================= MODAL: MARKETING OBSERVATION ================= -->
-    <div x-show="openObservationModal" class="fixed inset-0 z-[70] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" x-cloak>
-        <div @click.away="openObservationModal = false" class="w-full max-w-sm bg-[#161b22] border border-[#30363d] rounded-3xl p-5 space-y-4 shadow-2xl modal-enter">
-            <div class="flex items-center justify-between pb-2 border-b border-[#30363d]">
-                <h3 class="text-base font-bold text-white" x-text="currentObservation.id ? 'Редактировать наблюдение' : 'Новое наблюдение'"></h3>
-                <button @click="openObservationModal = false" class="p-1.5 rounded-xl bg-[#21262d] text-zinc-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
-            </div>
-            <div class="space-y-3">
-                <div>
-                    <label class="text-xs text-zinc-400">Текст наблюдения / Цитата</label>
-                    <textarea x-model="currentObservation.text" placeholder="Что вы заметили или услышали..." class="w-full mt-1 px-3 py-2.5 rounded-xl bg-[#0d1117] text-white text-xs border border-[#30363d] outline-none resize-none h-32"></textarea>
-                </div>
-                <div>
-                    <label class="text-xs text-zinc-400">Категория</label>
-                    <input type="text" x-model="currentObservation.category" placeholder="напр. Боли / Инсайт" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-[#0d1117] text-white text-xs border border-[#30363d] outline-none">
-                </div>
-                <div>
-                    <label class="text-xs text-zinc-400">Привязать к аватарам</label>
-                    <div class="mt-2 space-y-1 max-h-32 overflow-y-auto">
-                        <template x-for="a in avatars" :key="a.id">
-                            <label class="flex items-center space-x-2 text-xs text-zinc-300 cursor-pointer hover:bg-[#21262d] p-1 rounded-md">
-                                <input type="checkbox" :value="a.id" x-model="currentObservation.avatarIds" class="accent-amber-400">
-                                <span x-text="a.name"></span>
-                            </label>
-                        </template>
-                    </div>
-                </div>
-                <button @click="saveObservation()" class="w-full py-3 rounded-xl bg-[#21262d] hover:bg-[#30363d] text-white font-semibold text-xs transition border border-[#30363d]">
-                    Сохранить
-                </button>
-            </div>
         </div>
     </div>
 
@@ -1524,12 +1601,48 @@
                 },
 
                 openAddAvatarModal(segmentId = '') {
-                    this.currentAvatar = { id: null, segmentId: segmentId, name: '', description: '', pains: '', needs: '', criteria: '', fears: '', objections: '', triggers: '', quotes: '' };
+                    this.currentAvatar = { 
+                        id: null, 
+                        segmentId: segmentId, 
+                        name: '', 
+                        description: '', 
+                        pains: [], 
+                        needs: [], 
+                        criteria: [], 
+                        fears: [], 
+                        objections: [], 
+                        triggers: [], 
+                        quotes: [] 
+                    };
                     this.openAvatarModal = true;
+                    this.$nextTick(() => { if (window.lucide) lucide.createIcons(); });
                 },
                 editAvatar(a) {
-                    this.currentAvatar = JSON.parse(JSON.stringify(a));
+                    const copy = JSON.parse(JSON.stringify(a));
+                    ['pains', 'needs', 'fears', 'objections', 'triggers', 'quotes'].forEach(key => {
+                        if (!Array.isArray(copy[key])) {
+                            if (typeof copy[key] === 'string' && copy[key].trim()) {
+                                copy[key] = copy[key].split('\n').map(l => l.trim()).filter(Boolean);
+                            } else {
+                                copy[key] = [];
+                            }
+                        }
+                    });
+                    this.currentAvatar = copy;
                     this.openAvatarModal = true;
+                    this.$nextTick(() => { if (window.lucide) lucide.createIcons(); });
+                },
+                addAvatarItem(fieldKey, val) {
+                    if (!val || !val.trim()) return;
+                    if (!Array.isArray(this.currentAvatar[fieldKey])) {
+                        this.currentAvatar[fieldKey] = [];
+                    }
+                    this.currentAvatar[fieldKey].push(val.trim());
+                },
+                removeAvatarItem(fieldKey, index) {
+                    if (Array.isArray(this.currentAvatar[fieldKey])) {
+                        this.currentAvatar[fieldKey].splice(index, 1);
+                    }
                 },
                 saveAvatar() {
                     if (!this.currentAvatar.name.trim() || !this.currentAvatar.segmentId) return;
@@ -1549,34 +1662,37 @@
                     }
                 },
 
-                openAddObservationModal() {
-                    this.currentObservation = { id: null, text: '', category: '', avatarIds: [] };
-                    this.openObservationModal = true;
-                },
-                editObservation(o) {
-                    this.currentObservation = JSON.parse(JSON.stringify(o));
-                    this.openObservationModal = true;
-                },
-                saveObservation() {
-                    if (!this.currentObservation.text.trim()) return;
-                    if (this.currentObservation.id) {
-                        const idx = this.observations.findIndex(o => o.id === this.currentObservation.id);
-                        if (idx !== -1) this.observations[idx] = { ...this.currentObservation };
-                    } else {
-                        this.observations.push({ ...this.currentObservation, id: 'obs_' + Date.now() });
+                splitLines(val) {
+                    if (!val) return [];
+                    if (Array.isArray(val)) return val.filter(Boolean);
+                    if (typeof val === 'string') {
+                        return val.split('\n').map(l => l.trim()).filter(Boolean);
                     }
-                    this.openObservationModal = false;
-                    this.saveData();
+                    return [];
                 },
-                deleteObservation(id) {
-                    if (confirm('Удалить наблюдение?')) {
-                        this.observations = this.observations.filter(o => o.id !== id);
-                        this.saveData();
-                    }
+
+                getAvatarInsightsList() {
+                    if (!this.currentPost.targetAvatarId) return [];
+                    const a = this.avatars.find(x => x.id === this.currentPost.targetAvatarId);
+                    if (!a) return [];
+                    let list = [];
+                    ['pains', 'needs', 'quotes'].forEach(key => {
+                        const items = this.splitLines(a[key]);
+                        const titles = {
+                            pains: 'Боль: ',
+                            needs: 'Потребность: ',
+                            quotes: 'Цитата: '
+                        };
+                        items.forEach(item => {
+                            list.push({ category: titles[key] || '', text: item, full: (titles[key] || '') + item });
+                        });
+                    });
+                    return list;
                 },
 
                 getAvatarsBySegment(segmentId) {
-                    return this.avatars.filter(a => a.segmentId === segmentId);
+                    if (!segmentId) return [];
+                    return this.avatars.filter(a => String(a.segmentId) === String(segmentId));
                 },
 
                 getAvatarName(id) {
