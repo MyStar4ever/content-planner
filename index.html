@@ -826,6 +826,23 @@
                                       placeholder="Или введите свой инсайт..."
                                       @input="autoResize($el); debouncedSave()"
                                       class="w-full mt-1 px-2 py-2 rounded-lg bg-transparent text-white text-[11px] border border-[#30363d] focus:border-zinc-500 outline-none resize-none overflow-hidden"></textarea>
+                            <div class="relative flex justify-end" x-data="{ aiCopyMenuOpen: false }" @click.away="aiCopyMenuOpen = false">
+                                <button type="button" @click="aiCopyMenuOpen = !aiCopyMenuOpen" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#0d1117] border border-[#30363d] text-[10px] text-zinc-300 hover:text-white">
+                                    <i data-lucide="ellipsis" class="w-4 h-4"></i><span>Для ИИ</span>
+                                </button>
+                                <div x-show="aiCopyMenuOpen" x-transition x-cloak class="absolute right-0 top-full mt-1 z-[70] w-64 p-1.5 rounded-xl bg-[#161b22] border border-[#30363d] shadow-2xl space-y-1">
+                                    <button @click="copyMarketingContext(); aiCopyMenuOpen = false" class="w-full text-left px-3 py-2 rounded-lg hover:bg-[#21262d] text-[11px] text-white flex items-center gap-2"><i data-lucide="copy" class="w-3.5 h-3.5"></i>Скопировать весь контекст</button>
+                                    <template x-if="aiCommands.length">
+                                        <div class="border-t border-[#30363d] pt-1 mt-1">
+                                            <div class="px-3 py-1 text-[9px] uppercase tracking-wider text-zinc-500">Мои команды</div>
+                                            <template x-for="cmd in aiCommands" :key="cmd.id">
+                                                <button @click="copyMarketingContext(cmd); aiCopyMenuOpen = false" class="w-full text-left px-3 py-2 rounded-lg hover:bg-[#21262d] text-[11px] text-zinc-200" x-text="cmd.name"></button>
+                                            </template>
+                                        </div>
+                                    </template>
+                                    <button @click="openSettingsModal = true; settingsSubView = 'commands'; aiCopyMenuOpen = false; $nextTick(() => { if (window.lucide) lucide.createIcons(); })" class="w-full text-left px-3 py-2 rounded-lg hover:bg-[#21262d] text-[10px] text-amber-300 border-t border-[#30363d] flex items-center gap-2"><i data-lucide="settings" class="w-3.5 h-3.5"></i>Настроить команды</button>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -1125,6 +1142,14 @@
                             <i data-lucide="chevron-right" class="w-4 h-4 text-zinc-500 group-hover:text-white transition"></i>
                         </button>
 
+                        <button @click="settingsSubView = 'commands'; $nextTick(() => { if (window.lucide) lucide.createIcons(); })" class="w-full py-2.5 px-3 rounded-xl bg-[#0d1117] hover:bg-[#21262d] text-zinc-200 border border-[#30363d] text-xs flex items-center justify-between transition group">
+                            <div class="flex items-center space-x-2.5">
+                                <i data-lucide="terminal-square" class="w-4 h-4 text-amber-400"></i>
+                                <span>Мои команды для ИИ</span>
+                            </div>
+                            <i data-lucide="chevron-right" class="w-4 h-4 text-zinc-500 group-hover:text-white transition"></i>
+                        </button>
+
                         <button @click="settingsSubView = 'ai'; $nextTick(() => { if (window.lucide) lucide.createIcons(); })" class="w-full py-2.5 px-3 rounded-xl bg-[#0d1117] hover:bg-[#21262d] text-zinc-200 border border-[#30363d] text-xs flex items-center justify-between transition group">
                             <div class="flex items-center space-x-2.5">
                                 <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i>
@@ -1181,6 +1206,41 @@
                         <button @click="saveGithubSettings()" class="w-full py-3 rounded-xl bg-[#21262d] hover:bg-[#30363d] text-white font-semibold text-xs transition border border-[#30363d]">
                             Сохранить настройки Gist
                         </button>
+                    </div>
+                </div>
+            </template>
+
+            <!-- USER AI COMMANDS SUB-VIEW -->
+            <template x-if="settingsSubView === 'commands'">
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between pb-2 border-b border-[#30363d]">
+                        <div class="flex items-center space-x-2">
+                            <button @click="settingsSubView = 'main'; $nextTick(() => { if (window.lucide) lucide.createIcons(); })" class="p-1.5 rounded-xl bg-[#21262d] text-zinc-300 hover:text-white transition"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>
+                            <h3 class="text-base font-bold text-white">Мои команды для ИИ</h3>
+                        </div>
+                        <button @click="openSettingsModal = false" class="p-1.5 rounded-xl bg-[#21262d] text-zinc-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+                    </div>
+                    <p class="text-[11px] text-zinc-500">Создавай свои команды и редактируй инструкции. Они появятся в меню редактора публикации.</p>
+                    <div class="space-y-2 max-h-[45vh] overflow-y-auto">
+                        <template x-for="cmd in aiCommands" :key="cmd.id">
+                            <div class="p-3 rounded-xl bg-[#0d1117] border border-[#30363d] flex items-center justify-between gap-3">
+                                <div class="min-w-0"><div class="text-xs font-semibold text-white truncate" x-text="cmd.name"></div><div class="text-[10px] text-zinc-500 truncate" x-text="cmd.prompt"></div></div>
+                                <div class="flex items-center gap-1 shrink-0">
+                                    <button @click="editAiCommand(cmd)" class="px-2 py-1 rounded-lg bg-[#21262d] text-[10px] text-zinc-300">Изменить</button>
+                                    <button @click="deleteAiCommand(cmd.id)" class="p-1.5 text-zinc-500 hover:text-red-400" title="Удалить"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                                </div>
+                            </div>
+                        </template>
+                        <div x-show="aiCommands.length === 0" class="text-center text-[11px] text-zinc-500 py-5">Пока нет команд. Создай первую.</div>
+                    </div>
+                    <div class="border-t border-[#30363d] pt-3 space-y-2">
+                        <div class="text-xs font-bold text-white" x-text="editingAiCommandId ? 'Редактировать команду' : 'Новая команда'"></div>
+                        <input x-model="aiCommandDraft.name" placeholder="Название команды" class="w-full px-3 py-2.5 rounded-xl bg-[#0d1117] text-white text-xs border border-[#30363d] outline-none">
+                        <textarea x-model="aiCommandDraft.prompt" rows="5" placeholder="Текст инструкции (промпт)" class="w-full px-3 py-2.5 rounded-xl bg-[#0d1117] text-white text-xs border border-[#30363d] outline-none resize-y"></textarea>
+                        <div class="flex gap-2">
+                            <button @click="saveAiCommand()" class="flex-1 py-2.5 rounded-xl bg-amber-500/20 text-amber-300 text-xs font-bold border border-amber-500/30">Сохранить команду</button>
+                            <button @click="resetAiCommandDraft()" class="px-3 py-2.5 rounded-xl bg-[#21262d] text-zinc-300 text-xs">Очистить</button>
+                        </div>
                     </div>
                 </div>
             </template>
@@ -1520,12 +1580,15 @@
 
                 // Modals
                 openSettingsModal: false,
-                settingsSubView: 'main', // 'main' | 'gist'
+                settingsSubView: 'main', // 'main' | 'gist' | 'commands'
                 openFormatsManager: false,
                 openNewPlatformModal: false,
                 openPostModal: false,
                 openScheduleModal: false,
                 openIdeaLab: false,
+                aiCommands: [],
+                editingAiCommandId: null,
+                aiCommandDraft: { name: '', prompt: '' },
 
                 // New platform form
                 newPlatform: { name: '', desc: '', color: '#39d353' },
@@ -2002,6 +2065,8 @@
 
                     const savedPosts = this.safeGetStorage('cp_posts_v1');
                     if (savedPosts) { try { this.posts = JSON.parse(savedPosts); } catch(e){} }
+                    const savedAiCommands = this.safeGetStorage('cp_ai_commands_v1');
+                    if (savedAiCommands) { try { this.aiCommands = JSON.parse(savedAiCommands) || []; } catch(e){} }
 
                     const savedMktProduct = this.safeGetStorage('cp_mkt_product_v1');
                     if (savedMktProduct) { try { this.marketingProduct = JSON.parse(savedMktProduct); } catch(e){} }
@@ -2050,11 +2115,83 @@
                     });
                 },
 
+                resetAiCommandDraft() {
+                    this.editingAiCommandId = null;
+                    this.aiCommandDraft = { name: '', prompt: '' };
+                },
+                editAiCommand(command) {
+                    this.editingAiCommandId = command.id;
+                    this.aiCommandDraft = { name: command.name || '', prompt: command.prompt || '' };
+                },
+                saveAiCommand() {
+                    const name = (this.aiCommandDraft.name || '').trim();
+                    const prompt = (this.aiCommandDraft.prompt || '').trim();
+                    if (!name || !prompt) { alert('Заполни название и текст инструкции.'); return; }
+                    if (this.editingAiCommandId) {
+                        const item = this.aiCommands.find(x => x.id === this.editingAiCommandId);
+                        if (item) { item.name = name; item.prompt = prompt; }
+                    } else {
+                        this.aiCommands.push({ id: 'cmd_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), name, prompt });
+                    }
+                    this.saveData();
+                    this.resetAiCommandDraft();
+                },
+                deleteAiCommand(id) {
+                    if (!confirm('Удалить эту команду?')) return;
+                    this.aiCommands = this.aiCommands.filter(x => x.id !== id);
+                    if (this.editingAiCommandId === id) this.resetAiCommandDraft();
+                    this.saveData();
+                },
+                buildMarketingContext() {
+                    const product = this.marketingProduct || {};
+                    const segment = this.segments.find(x => String(x.id) === String(this.currentPost.targetSegmentId));
+                    const avatar = this.avatars.find(x => String(x.id) === String(this.currentPost.targetAvatarId));
+                    const lines = ['КОНТЕКСТ ДЛЯ РАБОТЫ С КОНТЕНТОМ', '', 'ПРОДУКТ',
+                        'Название: ' + (product.name || 'Не указано'),
+                        'Описание: ' + (product.description || 'Не указано'),
+                        'УТП / Оффер: ' + (product.usp || 'Не указано'), '', 'СЕГМЕНТ',
+                        'Название: ' + (segment?.name || 'Не выбран'),
+                        'Описание: ' + (segment?.description || 'Не указано'), '', 'АВАТАР'];
+                    if (avatar) {
+                        lines.push('Имя: ' + (avatar.name || 'Не указано'));
+                        lines.push('Описание: ' + (avatar.description || 'Не указано'));
+                        const labels = { pains: 'Боли и проблемы', needs: 'Потребности и желания', criteria: 'Критерии', fears: 'Страхи', objections: 'Возражения', triggers: 'Триггеры', quotes: 'Цитаты из жизни' };
+                        Object.keys(labels).forEach(key => {
+                            const values = this.splitLines(avatar[key]);
+                            lines.push(labels[key] + ':');
+                            lines.push(values.length ? values.map(v => '- ' + v).join('\n') : '- Не заполнено');
+                        });
+                    } else lines.push('Аватар не выбран.');
+                    lines.push('', 'ВЫБРАННЫЕ ХАРАКТЕРИСТИКИ');
+                    const selected = Array.isArray(this.currentPost.selectedInsights) ? this.currentPost.selectedInsights : [];
+                    lines.push(selected.length ? selected.map(v => '- ' + v).join('\n') : 'Не выбраны.');
+                    lines.push('', 'МОЙ ИНСАЙТ', this.currentPost.targetInsight?.trim() || 'Не указан.');
+                    return lines.join('\n');
+                },
+                async copyMarketingContext(command = null) {
+                    const content = this.buildMarketingContext() + (command ? '\n\nИНСТРУКЦИЯ / ЗАДАЧА\n' + command.prompt : '');
+                    try {
+                        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(content);
+                        else {
+                            const area = document.createElement('textarea');
+                            area.value = content; area.style.position = 'fixed'; area.style.opacity = '0';
+                            document.body.appendChild(area); area.select();
+                            const ok = document.execCommand('copy'); area.remove();
+                            if (!ok) throw new Error('Clipboard copy failed');
+                        }
+                        alert(command ? 'Контекст и команда скопированы.' : 'Контекст скопирован.');
+                    } catch (error) {
+                        console.error(error);
+                        alert('Не удалось скопировать. Проверь разрешение браузера на буфер обмена.');
+                    }
+                },
+
                 saveData() {
                     try {
                         this.safeSetStorage('cp_platforms_v1', JSON.stringify(this.platforms));
                         this.safeSetStorage('cp_formats_v1', JSON.stringify(this.formats));
                         this.safeSetStorage('cp_posts_v1', JSON.stringify(this.posts));
+                        this.safeSetStorage('cp_ai_commands_v1', JSON.stringify(this.aiCommands));
                         this.safeSetStorage('cp_ai_keys_v1', JSON.stringify(this.aiKeys));
                         this.safeSetStorage('cp_active_ai_key_id', this.activeAiKeyId);
                         
@@ -2957,6 +3094,7 @@ ${structure}
                                             if (Array.isArray(remoteContent.segments)) this.segments = remoteContent.segments;
                                             if (Array.isArray(remoteContent.avatars)) this.avatars = remoteContent.avatars;
                                             if (Array.isArray(remoteContent.observations)) this.observations = remoteContent.observations;
+                                            if (Array.isArray(remoteContent.aiCommands)) this.aiCommands = remoteContent.aiCommands;
 
                                             this.safeSetStorage('cp_platforms_v1', JSON.stringify(this.platforms));
                                             this.safeSetStorage('cp_formats_v1', JSON.stringify(this.formats));
@@ -2965,6 +3103,7 @@ ${structure}
                                             this.safeSetStorage('cp_mkt_segments_v1', JSON.stringify(this.segments));
                                             this.safeSetStorage('cp_mkt_avatars_v1', JSON.stringify(this.avatars));
                                             this.safeSetStorage('cp_mkt_observations_v1', JSON.stringify(this.observations));
+                                            this.safeSetStorage('cp_ai_commands_v1', JSON.stringify(this.aiCommands));
                                         }
                                     } catch(parseErr) {
                                         console.error('Error parsing remote gist content', parseErr);
@@ -2982,6 +3121,7 @@ ${structure}
                             segments: this.segments,
                             avatars: this.avatars,
                             observations: this.observations,
+                            aiCommands: this.aiCommands,
                             updatedAt: new Date().toISOString()
                         };
 
@@ -3158,7 +3298,12 @@ ${structure}
                     const data = {
                         platforms: this.platforms,
                         formats: this.formats,
-                        posts: this.posts
+                        posts: this.posts,
+                        marketingProduct: this.marketingProduct,
+                        segments: this.segments,
+                        avatars: this.avatars,
+                        observations: this.observations,
+                        aiCommands: this.aiCommands
                     };
                     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
                     const url = URL.createObjectURL(blob);
