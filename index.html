@@ -184,15 +184,15 @@
                         <div class="p-4 rounded-2xl bg-[#161b22] border border-[#30363d] space-y-4">
                             <div>
                                 <label class="text-[10px] text-zinc-500 font-bold uppercase">Название продукта</label>
-                                <input type="text" x-model="marketingProduct.name" @input="saveData()" placeholder="Напр. Курс по Reels" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-transparent text-white text-xs border border-[#30363d] outline-none">
+                                <input type="text" x-model="marketingProduct.name" @input="saveMarketingProduct()" placeholder="Напр. Курс по Reels" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-transparent text-white text-xs border border-[#30363d] outline-none">
                             </div>
                             <div>
                                 <label class="text-[10px] text-zinc-500 font-bold uppercase">Описание продукта</label>
-                                <textarea x-model="marketingProduct.description" @input="autoResize($el); saveData()" placeholder="О чем ваш продукт..." class="w-full mt-1 px-3 py-2.5 rounded-xl bg-transparent text-white text-xs border border-[#30363d] outline-none resize-none overflow-hidden"></textarea>
+                                <textarea x-model="marketingProduct.description" @input="autoResize($el); saveMarketingProduct()" placeholder="О чем ваш продукт..." class="w-full mt-1 px-3 py-2.5 rounded-xl bg-transparent text-white text-xs border border-[#30363d] outline-none resize-none overflow-hidden"></textarea>
                             </div>
                             <div>
                                 <label class="text-[10px] text-zinc-500 font-bold uppercase">USP (УТП) / Оффер</label>
-                                <textarea x-model="marketingProduct.usp" @input="autoResize($el); saveData()" placeholder="Уникальное торговое предложение..." class="w-full mt-1 px-3 py-2.5 rounded-xl bg-transparent text-white text-xs border border-[#30363d] outline-none resize-none overflow-hidden"></textarea>
+                                <textarea x-model="marketingProduct.usp" @input="autoResize($el); saveMarketingProduct()" placeholder="Уникальное торговое предложение..." class="w-full mt-1 px-3 py-2.5 rounded-xl bg-transparent text-white text-xs border border-[#30363d] outline-none resize-none overflow-hidden"></textarea>
                             </div>
                         </div>
                     </div>
@@ -270,6 +270,16 @@
                                                                 <span class="text-[10px] font-bold text-cyan-400 uppercase tracking-wider block">Потребности и желания:</span>
                                                                 <template x-for="line in splitLines(a.needs)" :key="line">
                                                                     <div class="text-zinc-300 pl-2 border-l-2 border-cyan-500/40 py-0.5" x-text="line"></div>
+                                                                </template>
+                                                            </div>
+                                                        </template>
+
+                                                        <!-- Criteria -->
+                                                        <template x-if="a.criteria && (Array.isArray(a.criteria) ? a.criteria.length > 0 : a.criteria.trim())">
+                                                            <div class="space-y-1">
+                                                                <span class="text-[10px] font-bold text-amber-300 uppercase tracking-wider block">Критерии выбора:</span>
+                                                                <template x-for="line in splitLines(a.criteria)" :key="line">
+                                                                    <div class="text-zinc-300 pl-2 border-l-2 border-amber-400/40 py-0.5" x-text="line"></div>
                                                                 </template>
                                                             </div>
                                                         </template>
@@ -788,7 +798,7 @@
                                                     <span class="text-zinc-500">×</span>
                                                 </span>
                                             </template>
-                                            <span x-show="!Array.isArray(currentPost.selectedInsights) || currentPost.selectedInsights.length === 0" class="text-[11px] text-zinc-500 py-1">Выбрать боли, потребности и цитаты...</span>
+                                            <span x-show="!Array.isArray(currentPost.selectedInsights) || currentPost.selectedInsights.length === 0" class="text-[11px] text-zinc-500 py-1">Выбрать боли, потребности, критерии и цитаты...</span>
                                         </span>
                                         <i data-lucide="chevron-down" class="w-4 h-4 shrink-0 text-zinc-500"></i>
                                     </button>
@@ -1206,6 +1216,8 @@
                         <button @click="saveGithubSettings()" class="w-full py-3 rounded-xl bg-[#21262d] hover:bg-[#30363d] text-white font-semibold text-xs transition border border-[#30363d]">
                             Сохранить настройки Gist
                         </button>
+                        <div class="text-[10px] text-zinc-400" x-text="syncStatusText"></div>
+                        <div x-show="syncErrorMessage" x-cloak class="text-[10px] text-red-400 break-words" x-text="syncErrorMessage"></div>
                     </div>
                 </div>
             </template>
@@ -1457,6 +1469,7 @@
                     <template x-for="attr in [
                         { key: 'pains', label: 'Боли и проблемы', placeholder: 'Добавить боль...' },
                         { key: 'needs', label: 'Потребности и желания', placeholder: 'Добавить потребность...' },
+                        { key: 'criteria', label: 'Критерии выбора', placeholder: 'Добавить критерий...' },
                         { key: 'fears', label: 'Страхи и сомнения', placeholder: 'Добавить страх...' },
                         { key: 'objections', label: 'Возражения', placeholder: 'Добавить возражение...' },
                         { key: 'triggers', label: 'Триггеры для покупки', placeholder: 'Добавить триггер...' },
@@ -1626,6 +1639,10 @@
                 segments: [], // { id, name, description }
                 avatars: [], // { id, segmentId, name, description, pains, needs, criteria, fears, objections, triggers, quotes }
                 observations: [], // { id, text, category, avatarIds: [] }
+                deletedMarketingRecords: [],
+                syncErrorMessage: '',
+                _isSyncing: false,
+                _syncPending: false,
 
                 openSegmentModal: false,
                 openAvatarModal: false,
@@ -1646,19 +1663,26 @@
                 },
                 saveSegment() {
                     if (!this.currentSegment.name.trim()) return;
+                    const now = new Date().toISOString();
                     if (this.currentSegment.id) {
                         const idx = this.segments.findIndex(s => s.id === this.currentSegment.id);
-                        if (idx !== -1) this.segments[idx] = { ...this.currentSegment };
+                        if (idx !== -1) this.segments[idx] = { ...this.currentSegment, updatedAt: now };
                     } else {
-                        this.segments.push({ ...this.currentSegment, id: 'seg_' + Date.now() });
+                        this.segments.push({ ...this.currentSegment, id: 'seg_' + Date.now(), createdAt: now, updatedAt: now });
                     }
                     this.openSegmentModal = false;
                     this.saveData();
                 },
                 deleteSegment(id) {
                     if (confirm('Удалить сегмент и все связанные данные?')) {
-                        this.segments = this.segments.filter(s => s.id !== id);
-                        this.avatars = this.avatars.filter(a => a.segmentId !== id);
+                        const now = new Date().toISOString();
+                        if (!Array.isArray(this.deletedMarketingRecords)) this.deletedMarketingRecords = [];
+                        this.deletedMarketingRecords.push({ id: String(id), type: 'segment', deletedAt: now });
+                        this.avatars.filter(a => String(a.segmentId) === String(id)).forEach(a => {
+                            this.deletedMarketingRecords.push({ id: String(a.id), type: 'avatar', deletedAt: now });
+                        });
+                        this.segments = this.segments.filter(s => String(s.id) !== String(id));
+                        this.avatars = this.avatars.filter(a => String(a.segmentId) !== String(id));
                         this.saveData();
                     }
                 },
@@ -1682,7 +1706,7 @@
                 },
                 editAvatar(a) {
                     const copy = JSON.parse(JSON.stringify(a));
-                    ['pains', 'needs', 'fears', 'objections', 'triggers', 'quotes'].forEach(key => {
+                    ['pains', 'needs', 'criteria', 'fears', 'objections', 'triggers', 'quotes'].forEach(key => {
                         if (!Array.isArray(copy[key])) {
                             if (typeof copy[key] === 'string' && copy[key].trim()) {
                                 copy[key] = copy[key].split('\n').map(l => l.trim()).filter(Boolean);
@@ -1708,19 +1732,37 @@
                     }
                 },
                 saveAvatar() {
-                    if (!this.currentAvatar.name.trim() || !this.currentAvatar.segmentId) return;
-                    if (this.currentAvatar.id) {
-                        const idx = this.avatars.findIndex(a => a.id === this.currentAvatar.id);
-                        if (idx !== -1) this.avatars[idx] = { ...this.currentAvatar };
+                    if (!this.currentAvatar.name.trim() || !this.currentAvatar.segmentId) {
+                        alert('Укажи имя аватара и выбери сегмент.');
+                        return;
+                    }
+                    const now = new Date().toISOString();
+                    const avatar = { ...this.currentAvatar, updatedAt: now };
+                    ['pains', 'needs', 'criteria', 'fears', 'objections', 'triggers', 'quotes'].forEach(key => {
+                        avatar[key] = this.splitLines(avatar[key]);
+                    });
+                    if (avatar.id) {
+                        const idx = this.avatars.findIndex(a => String(a.id) === String(avatar.id));
+                        if (idx !== -1) {
+                            avatar.createdAt = this.avatars[idx].createdAt || now;
+                            this.avatars[idx] = avatar;
+                        } else {
+                            avatar.createdAt = avatar.createdAt || now;
+                            this.avatars.push(avatar);
+                        }
                     } else {
-                        this.avatars.push({ ...this.currentAvatar, id: 'ava_' + Date.now() });
+                        avatar.id = 'ava_' + Date.now();
+                        avatar.createdAt = now;
+                        this.avatars.push(avatar);
                     }
                     this.openAvatarModal = false;
                     this.saveData();
                 },
                 deleteAvatar(id) {
                     if (confirm('Удалить аватар?')) {
-                        this.avatars = this.avatars.filter(a => a.id !== id);
+                        if (!Array.isArray(this.deletedMarketingRecords)) this.deletedMarketingRecords = [];
+                        this.deletedMarketingRecords.push({ id: String(id), type: 'avatar', deletedAt: new Date().toISOString() });
+                        this.avatars = this.avatars.filter(a => String(a.id) !== String(id));
                         this.saveData();
                     }
                 },
@@ -1739,11 +1781,12 @@
                     const a = this.avatars.find(x => x.id === this.currentPost.targetAvatarId);
                     if (!a) return [];
                     let list = [];
-                    ['pains', 'needs', 'quotes'].forEach(key => {
+                    ['pains', 'needs', 'criteria', 'quotes'].forEach(key => {
                         const items = this.splitLines(a[key]);
                         const titles = {
                             pains: 'Боль: ',
                             needs: 'Потребность: ',
+                            criteria: 'Критерий: ',
                             quotes: 'Цитата: '
                         };
                         items.forEach(item => {
@@ -2050,10 +2093,12 @@
                 },
 
                 safeGetStorage(key) {
-                    try { return localStorage.getItem(key); } catch(e) { return null; }
+                    try { return localStorage.getItem(key); }
+                    catch (e) { console.error('Не удалось прочитать localStorage:', key, e); return null; }
                 },
                 safeSetStorage(key, val) {
-                    try { localStorage.setItem(key, val); } catch(e) {}
+                    try { localStorage.setItem(key, val); return true; }
+                    catch (e) { console.error('Не удалось сохранить localStorage:', key, e); return false; }
                 },
 
                 initApp() {
@@ -2076,6 +2121,8 @@
                     if (savedAvatars) { try { this.avatars = JSON.parse(savedAvatars); } catch(e){} }
                     const savedObservations = this.safeGetStorage('cp_mkt_observations_v1');
                     if (savedObservations) { try { this.observations = JSON.parse(savedObservations); } catch(e){} }
+                    const savedDeletedMarketingRecords = this.safeGetStorage('cp_mkt_deleted_v1');
+                    if (savedDeletedMarketingRecords) { try { this.deletedMarketingRecords = JSON.parse(savedDeletedMarketingRecords) || []; } catch(e){} }
 
                     this.githubToken = this.safeGetStorage('cp_github_token') || '';
                     this.gistId = this.safeGetStorage('cp_gist_id') || '';
@@ -2115,6 +2162,11 @@
                     });
                 },
 
+                saveMarketingProduct() {
+                    this.marketingProduct.updatedAt = new Date().toISOString();
+                    this.saveData();
+                },
+
                 resetAiCommandDraft() {
                     this.editingAiCommandId = null;
                     this.aiCommandDraft = { name: '', prompt: '' };
@@ -2129,16 +2181,18 @@
                     if (!name || !prompt) { alert('Заполни название и текст инструкции.'); return; }
                     if (this.editingAiCommandId) {
                         const item = this.aiCommands.find(x => x.id === this.editingAiCommandId);
-                        if (item) { item.name = name; item.prompt = prompt; }
+                        if (item) { item.name = name; item.prompt = prompt; item.updatedAt = new Date().toISOString(); }
                     } else {
-                        this.aiCommands.push({ id: 'cmd_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), name, prompt });
+                        this.aiCommands.push({ id: 'cmd_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), name, prompt, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
                     }
                     this.saveData();
                     this.resetAiCommandDraft();
                 },
                 deleteAiCommand(id) {
                     if (!confirm('Удалить эту команду?')) return;
-                    this.aiCommands = this.aiCommands.filter(x => x.id !== id);
+                    if (!Array.isArray(this.deletedMarketingRecords)) this.deletedMarketingRecords = [];
+                    this.deletedMarketingRecords.push({ id: String(id), type: 'aiCommand', deletedAt: new Date().toISOString() });
+                    this.aiCommands = this.aiCommands.filter(x => String(x.id) !== String(id));
                     if (this.editingAiCommandId === id) this.resetAiCommandDraft();
                     this.saveData();
                 },
@@ -2187,26 +2241,28 @@
                 },
 
                 saveData() {
-                    try {
-                        this.safeSetStorage('cp_platforms_v1', JSON.stringify(this.platforms));
-                        this.safeSetStorage('cp_formats_v1', JSON.stringify(this.formats));
-                        this.safeSetStorage('cp_posts_v1', JSON.stringify(this.posts));
-                        this.safeSetStorage('cp_ai_commands_v1', JSON.stringify(this.aiCommands));
-                        this.safeSetStorage('cp_ai_keys_v1', JSON.stringify(this.aiKeys));
-                        this.safeSetStorage('cp_active_ai_key_id', this.activeAiKeyId);
-                        
-                        this.safeSetStorage('cp_mkt_product_v1', JSON.stringify(this.marketingProduct));
-                        this.safeSetStorage('cp_mkt_segments_v1', JSON.stringify(this.segments));
-                        this.safeSetStorage('cp_mkt_avatars_v1', JSON.stringify(this.avatars));
-                        this.safeSetStorage('cp_mkt_observations_v1', JSON.stringify(this.observations));
-                    } catch (e) {
-                        console.error('Storage quota exceeded:', e);
-                        alert('Внимание: память браузера (localStorage) переполнена изображениями! Удалите старые посты.');
+                    const entries = [
+                        ['cp_platforms_v1', this.platforms], ['cp_formats_v1', this.formats],
+                        ['cp_posts_v1', this.posts], ['cp_ai_commands_v1', this.aiCommands],
+                        ['cp_ai_keys_v1', this.aiKeys], ['cp_active_ai_key_id', this.activeAiKeyId],
+                        ['cp_mkt_product_v1', this.marketingProduct], ['cp_mkt_segments_v1', this.segments],
+                        ['cp_mkt_avatars_v1', this.avatars], ['cp_mkt_observations_v1', this.observations],
+                        ['cp_mkt_deleted_v1', this.deletedMarketingRecords || []]
+                    ];
+                    const failedKeys = [];
+                    for (const [key, value] of entries) {
+                        let serialized;
+                        try { serialized = typeof value === 'string' ? value : JSON.stringify(value); }
+                        catch (error) { console.error('Ошибка подготовки данных к сохранению:', key, error); failedKeys.push(key); continue; }
+                        if (!this.safeSetStorage(key, serialized)) failedKeys.push(key);
                     }
-
-                    if (this.githubToken && this.gistId) {
-                        this.debouncedSyncGist();
+                    if (failedKeys.length) {
+                        this.syncStatus = this.githubToken ? 'error' : 'local';
+                        alert('Не удалось сохранить часть данных в браузере. Освободи место или проверь настройки хранения. Проблемные разделы: ' + failedKeys.join(', '));
+                        return false;
                     }
+                    if (this.githubToken) this.debouncedSyncGist();
+                    return true;
                 },
 
                 debouncedSyncGist() {
@@ -3032,149 +3088,156 @@ ${structure}
                 },
 
                 saveGithubSettings() {
-                    this.safeSetStorage('cp_github_token', this.githubToken.trim());
-                    this.safeSetStorage('cp_gist_id', this.gistId.trim());
-                    alert('Настройки GitHub сохранены!');
+                    const token = (this.githubToken || '').trim();
+                    const gist = (this.gistId || '').trim();
+                    if (!token) { alert('Вставь GitHub Personal Access Token.'); return; }
+                    if (!this.safeSetStorage('cp_github_token', token) || !this.safeSetStorage('cp_gist_id', gist)) {
+                        alert('Не удалось сохранить настройки GitHub в браузере.');
+                        return;
+                    }
+                    this.githubToken = token;
+                    this.gistId = gist;
                     this.openSettingsModal = false;
                     this.syncWithGist();
                 },
 
-                async syncWithGist() {
-                    if (!this.githubToken) return;
-                    this.syncStatus = 'syncing';
-                    try {
-                        const headers = { 'Authorization': `token ${this.githubToken.trim()}` };
+                mergeRecordsByUpdatedAt(localItems, remoteItems) {
+                    const merged = new Map();
+                    (Array.isArray(remoteItems) ? remoteItems : []).forEach(item => {
+                        if (item && item.id != null) merged.set(String(item.id), item);
+                    });
+                    (Array.isArray(localItems) ? localItems : []).forEach(item => {
+                        if (!item || item.id == null) return;
+                        const key = String(item.id);
+                        const remote = merged.get(key);
+                        if (!remote) { merged.set(key, item); return; }
+                        const localTime = Date.parse(item.updatedAt || item.createdAt || '') || 0;
+                        const remoteTime = Date.parse(remote.updatedAt || remote.createdAt || '') || 0;
+                        if (localTime >= remoteTime) merged.set(key, item);
+                    });
+                    return Array.from(merged.values());
+                },
 
-                        if (!this.gistId) {
-                            let res = await fetch('https://api.github.com/gists', { headers });
-                            if (res.ok) {
-                                let gists = await res.json();
-                                let existing = gists.find(g => g.description === 'ContentPlannerData');
+                applyMarketingTombstones() {
+                    const deleted = Array.isArray(this.deletedMarketingRecords) ? this.deletedMarketingRecords : [];
+                    const deletedIds = new Set(deleted.map(item => String(item.id)));
+                    this.segments = this.segments.filter(item => !deletedIds.has(String(item.id)));
+                    this.avatars = this.avatars.filter(item => !deletedIds.has(String(item.id)) && !deletedIds.has(String(item.segmentId)));
+                    this.aiCommands = this.aiCommands.filter(item => !deletedIds.has(String(item.id)));
+                },
+
+                async syncWithGist() {
+                    if (!this.githubToken || !this.githubToken.trim()) { this.syncStatus = 'local'; return; }
+                    if (this._isSyncing) { this._syncPending = true; return; }
+                    this._isSyncing = true;
+
+                    try {
+                    await (async () => {
+                        this.syncStatus = 'syncing';
+                        this.syncErrorMessage = '';
+                        const headers = {
+                            'Authorization': `Bearer ${this.githubToken.trim()}`,
+                            'Accept': 'application/vnd.github+json',
+                            'X-GitHub-Api-Version': '2022-11-28',
+                            'Content-Type': 'application/json'
+                        };
+                        const errorFor = async (response) => {
+                            let message = '';
+                            try { const body = await response.json(); message = body.message || ''; } catch (_) {}
+                            return `GitHub ${response.status}${message ? ': ' + message : ''}`;
+                        };
+                        const payload = () => ({
+                            platforms: this.platforms, formats: this.formats, posts: this.posts,
+                            marketingProduct: this.marketingProduct, segments: this.segments, avatars: this.avatars,
+                            observations: this.observations, aiCommands: this.aiCommands,
+                            deletedMarketingRecords: this.deletedMarketingRecords || [], updatedAt: new Date().toISOString()
+                        });
+                        try {
+                            // Find the existing Gist first; do not create a second one just because the ID is absent locally.
+                            if (!this.gistId) {
+                                const listRes = await fetch('https://api.github.com/gists?per_page=100', { headers });
+                                if (!listRes.ok) throw new Error(await errorFor(listRes));
+                                const list = await listRes.json();
+                                const existing = list.find(g => g.description === 'ContentPlannerData' && g.files && g.files['content_plan.json']);
                                 if (existing) {
                                     this.gistId = existing.id;
-                                    this.safeSetStorage('cp_gist_id', this.gistId);
+                                    if (!this.safeSetStorage('cp_gist_id', this.gistId)) throw new Error('Не удалось сохранить Gist ID в браузере.');
                                 }
                             }
-                        }
 
-                        // 1. Always pull from Gist and smart merge
-                        if (this.gistId) {
-                            let getRes = await fetch(`https://api.github.com/gists/${this.gistId}?t=${Date.now()}`, { headers });
-                            if (getRes.ok) {
-                                let gistData = await getRes.json();
-                                if (gistData.files && gistData.files['content_plan.json']) {
-                                    try {
-                                        let remoteContent = JSON.parse(gistData.files['content_plan.json'].content);
-                                        if (remoteContent && Array.isArray(remoteContent.posts)) {
-                                            const map = new Map();
-                                            this.posts.forEach(p => map.set(p.id, p));
-                                            remoteContent.posts.forEach(rp => {
-                                                if (!map.has(rp.id)) {
-                                                    map.set(rp.id, rp);
-                                                } else {
-                                                    const lp = map.get(rp.id);
-                                                    const lTime = new Date(lp.updatedAt || lp.createdAt || 0).getTime();
-                                                    const rTime = new Date(rp.updatedAt || rp.createdAt || 0).getTime();
-                                                    if (rTime > lTime) {
-                                                        map.set(rp.id, rp);
-                                                    }
-                                                }
-                                            });
-                                            this.posts = Array.from(map.values()).sort((a,b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
-
-                                            if (Array.isArray(remoteContent.platforms) && remoteContent.platforms.length > 0) {
-                                                this.platforms = remoteContent.platforms;
-                                            }
-                                            if (Array.isArray(remoteContent.formats) && remoteContent.formats.length > 0) {
-                                                this.formats = remoteContent.formats;
-                                            }
-
-                                            // Sync Marketing Data
-                                            if (remoteContent.marketingProduct) this.marketingProduct = remoteContent.marketingProduct;
-                                            if (Array.isArray(remoteContent.segments)) this.segments = remoteContent.segments;
-                                            if (Array.isArray(remoteContent.avatars)) this.avatars = remoteContent.avatars;
-                                            if (Array.isArray(remoteContent.observations)) this.observations = remoteContent.observations;
-                                            if (Array.isArray(remoteContent.aiCommands)) this.aiCommands = remoteContent.aiCommands;
-
-                                            this.safeSetStorage('cp_platforms_v1', JSON.stringify(this.platforms));
-                                            this.safeSetStorage('cp_formats_v1', JSON.stringify(this.formats));
-                                            this.safeSetStorage('cp_posts_v1', JSON.stringify(this.posts));
-                                            this.safeSetStorage('cp_mkt_product_v1', JSON.stringify(this.marketingProduct));
-                                            this.safeSetStorage('cp_mkt_segments_v1', JSON.stringify(this.segments));
-                                            this.safeSetStorage('cp_mkt_avatars_v1', JSON.stringify(this.avatars));
-                                            this.safeSetStorage('cp_mkt_observations_v1', JSON.stringify(this.observations));
-                                            this.safeSetStorage('cp_ai_commands_v1', JSON.stringify(this.aiCommands));
-                                        }
-                                    } catch(parseErr) {
-                                        console.error('Error parsing remote gist content', parseErr);
-                                    }
-                                }
-                            }
-                        }
-
-                        // 2. PUSH merged state to Gist
-                        const payload = {
-                            platforms: this.platforms,
-                            formats: this.formats,
-                            posts: this.posts,
-                            marketingProduct: this.marketingProduct,
-                            segments: this.segments,
-                            avatars: this.avatars,
-                            observations: this.observations,
-                            aiCommands: this.aiCommands,
-                            updatedAt: new Date().toISOString()
-                        };
-
-                        if (this.gistId) {
-                            let res = await fetch(`https://api.github.com/gists/${this.gistId}`, {
-                                method: 'PATCH',
-                                headers: {
-                                    ...headers,
-                                    'Content-Type': 'application/json'
-                                },
-                                body: JSON.stringify({
-                                    description: 'ContentPlannerData',
-                                    files: {
-                                        'content_plan.json': {
-                                            content: JSON.stringify(payload, null, 2)
-                                        }
-                                    }
-                                })
-                            });
-                            if (res.ok) {
+                            // Create only when the account has no matching Gist.
+                            if (!this.gistId) {
+                                const createRes = await fetch('https://api.github.com/gists', {
+                                    method: 'POST', headers,
+                                    body: JSON.stringify({ description: 'ContentPlannerData', public: false,
+                                        files: { 'content_plan.json': { content: JSON.stringify(payload(), null, 2) } } })
+                                });
+                                if (!createRes.ok) throw new Error(await errorFor(createRes));
+                                const created = await createRes.json();
+                                if (!created.id) throw new Error('GitHub не вернул ID созданного Gist.');
+                                this.gistId = created.id;
+                                if (!this.safeSetStorage('cp_gist_id', this.gistId)) throw new Error('Gist создан, но его ID не сохранился в браузере. Сохрани этот ID вручную: ' + this.gistId);
                                 this.syncStatus = 'synced';
-                            } else {
-                                this.syncStatus = 'error';
+                                return;
                             }
-                        } else {
-                            let res = await fetch('https://api.github.com/gists', {
-                                method: 'POST',
-                                headers: {
-                                    ...headers,
-                                    'Content-Type': 'application/json'
-                                },
-                                body: JSON.stringify({
-                                    description: 'ContentPlannerData',
-                                    public: false,
-                                    files: {
-                                        'content_plan.json': {
-                                            content: JSON.stringify(payload, null, 2)
-                                        }
-                                    }
-                                })
+
+                            // A failed pull must never be followed by a push.
+                            const getRes = await fetch(`https://api.github.com/gists/${encodeURIComponent(this.gistId)}?t=${Date.now()}`, { headers });
+                            if (!getRes.ok) throw new Error(await errorFor(getRes));
+                            const gist = await getRes.json();
+                            const file = gist.files && gist.files['content_plan.json'];
+                            if (!file) throw new Error('В Gist нет content_plan.json. Данные не перезаписывал.');
+                            let remoteText = file.content;
+                            if (file.truncated && file.raw_url) {
+                                const rawRes = await fetch(file.raw_url, { headers });
+                                if (!rawRes.ok) throw new Error(await errorFor(rawRes));
+                                remoteText = await rawRes.text();
+                            }
+                            let remote;
+                            try { remote = JSON.parse(remoteText); }
+                            catch (_) { throw new Error('content_plan.json содержит некорректный JSON. Данные не перезаписывал.'); }
+
+                            if (Array.isArray(remote.posts)) this.posts = this.mergeRecordsByUpdatedAt(this.posts, remote.posts).sort((a,b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+                            if (Array.isArray(remote.platforms)) this.platforms = this.mergeRecordsByUpdatedAt(this.platforms, remote.platforms);
+                            if (Array.isArray(remote.formats)) this.formats = this.mergeRecordsByUpdatedAt(this.formats, remote.formats);
+                            if (remote.marketingProduct) {
+                                const lt = Date.parse(this.marketingProduct?.updatedAt || '') || 0;
+                                const rt = Date.parse(remote.marketingProduct.updatedAt || '') || 0;
+                                if (!this.marketingProduct || rt > lt) this.marketingProduct = remote.marketingProduct;
+                            }
+                            if (Array.isArray(remote.segments)) this.segments = this.mergeRecordsByUpdatedAt(this.segments, remote.segments);
+                            if (Array.isArray(remote.avatars)) this.avatars = this.mergeRecordsByUpdatedAt(this.avatars, remote.avatars);
+                            if (Array.isArray(remote.observations)) this.observations = this.mergeRecordsByUpdatedAt(this.observations, remote.observations);
+                            if (Array.isArray(remote.aiCommands)) this.aiCommands = this.mergeRecordsByUpdatedAt(this.aiCommands, remote.aiCommands);
+                            this.deletedMarketingRecords = this.mergeRecordsByUpdatedAt(this.deletedMarketingRecords || [], remote.deletedMarketingRecords || []);
+                            this.applyMarketingTombstones();
+
+                            const localEntries = [
+                                ['cp_platforms_v1', this.platforms], ['cp_formats_v1', this.formats], ['cp_posts_v1', this.posts],
+                                ['cp_mkt_product_v1', this.marketingProduct], ['cp_mkt_segments_v1', this.segments],
+                                ['cp_mkt_avatars_v1', this.avatars], ['cp_mkt_observations_v1', this.observations],
+                                ['cp_ai_commands_v1', this.aiCommands], ['cp_mkt_deleted_v1', this.deletedMarketingRecords]
+                            ];
+                            for (const [key, value] of localEntries) {
+                                if (!this.safeSetStorage(key, JSON.stringify(value))) throw new Error('Не удалось записать данные в браузер (' + key + '). Синхронизация остановлена.');
+                            }
+
+                            const patchRes = await fetch(`https://api.github.com/gists/${encodeURIComponent(this.gistId)}`, {
+                                method: 'PATCH', headers,
+                                body: JSON.stringify({ description: 'ContentPlannerData',
+                                    files: { 'content_plan.json': { content: JSON.stringify(payload(), null, 2) } } })
                             });
-                            if (res.ok) {
-                                let data = await res.json();
-                                this.gistId = data.id;
-                                this.safeSetStorage('cp_gist_id', this.gistId);
-                                this.syncStatus = 'synced';
-                            } else {
-                                this.syncStatus = 'error';
-                            }
+                            if (!patchRes.ok) throw new Error(await errorFor(patchRes));
+                            this.syncStatus = 'synced';
+                        } catch (error) {
+                            console.error('Gist sync error:', error);
+                            this.syncErrorMessage = error.message || String(error);
+                            this.syncStatus = 'error';
                         }
-                    } catch (e) {
-                        console.error('Gist sync error:', e);
-                        this.syncStatus = 'error';
+                    })();
+                    } finally {
+                        this._isSyncing = false;
+                        if (this._syncPending) { this._syncPending = false; await this.syncWithGist(); }
                     }
                 },
 
@@ -3303,7 +3366,8 @@ ${structure}
                         segments: this.segments,
                         avatars: this.avatars,
                         observations: this.observations,
-                        aiCommands: this.aiCommands
+                        aiCommands: this.aiCommands,
+                        deletedMarketingRecords: this.deletedMarketingRecords || []
                     };
                     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
                     const url = URL.createObjectURL(blob);
