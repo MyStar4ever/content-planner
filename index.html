@@ -58,7 +58,7 @@
 <body class="h-screen overflow-hidden bg-black text-white font-sans antialiased" x-data="contentPlannerApp()" x-init="initApp()">
 
     <!-- Header (Transparent & Floating) -->
-    <header class="fixed top-0 left-0 right-0 z-40 bg-transparent px-4 flex items-center justify-between" style="height: 48px;">
+    <header class="fixed top-0 left-0 right-0 z-40 bg-transparent px-4 flex items-center justify-between" style="padding-top: env(safe-area-inset-top, 0px); height: calc(env(safe-area-inset-top, 0px) + 48px);">
         <div class="flex items-center space-x-2">
             <template x-if="currentScreen !== 'platforms'">
                 <button @click="navigateBack()" class="text-zinc-300 bg-[#161b22]/80 hover:bg-[#21262d] border border-[#30363d] transition p-2 rounded-full shadow-lg active:scale-95">
@@ -86,9 +86,12 @@
         </div>
     </header>
 
-    <!-- Main Content Area (Scrollable with Blur Mask) -->
+    <!-- Main ContentArea (Scrollable with Blur Mask) -->
     <main class="fixed inset-0 overflow-y-auto -webkit-overflow-scrolling-touch"
-          style="padding-top: 16px; padding-bottom: 32px;">
+          style="padding-top: calc(env(safe-area-inset-top, 0px) + 48px);
+                 padding-bottom: env(safe-area-inset-bottom, 0px);
+                 mask-image: linear-gradient(to bottom, transparent 0px, black 30px, black calc(100% - 30px), transparent 100%);
+                 -webkit-mask-image: linear-gradient(to bottom, transparent 0px, black 30px, black calc(100% - 30px), transparent 100%);">
         <div class="max-w-md mx-auto px-4 space-y-5 pb-28">
 
         <!-- ================= SCREEN 1: PLATFORMS ================= -->
@@ -184,15 +187,15 @@
                         <div class="p-4 rounded-2xl bg-[#161b22] border border-[#30363d] space-y-4">
                             <div>
                                 <label class="text-[10px] text-zinc-500 font-bold uppercase">Название продукта</label>
-                                <input type="text" x-model="marketingProduct.name" @input="saveMarketingProduct()" placeholder="Напр. Курс по Reels" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-transparent text-white text-xs border border-[#30363d] outline-none">
+                                <input type="text" x-model="marketingProduct.name" @input="saveData()" placeholder="Напр. Курс по Reels" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-transparent text-white text-xs border border-[#30363d] outline-none">
                             </div>
                             <div>
                                 <label class="text-[10px] text-zinc-500 font-bold uppercase">Описание продукта</label>
-                                <textarea x-model="marketingProduct.description" @input="autoResize($el); saveMarketingProduct()" placeholder="О чем ваш продукт..." class="w-full mt-1 px-3 py-2.5 rounded-xl bg-transparent text-white text-xs border border-[#30363d] outline-none resize-none overflow-hidden"></textarea>
+                                <textarea x-model="marketingProduct.description" @input="autoResize($el); saveData()" placeholder="О чем ваш продукт..." class="w-full mt-1 px-3 py-2.5 rounded-xl bg-transparent text-white text-xs border border-[#30363d] outline-none resize-none overflow-hidden"></textarea>
                             </div>
                             <div>
                                 <label class="text-[10px] text-zinc-500 font-bold uppercase">USP (УТП) / Оффер</label>
-                                <textarea x-model="marketingProduct.usp" @input="autoResize($el); saveMarketingProduct()" placeholder="Уникальное торговое предложение..." class="w-full mt-1 px-3 py-2.5 rounded-xl bg-transparent text-white text-xs border border-[#30363d] outline-none resize-none overflow-hidden"></textarea>
+                                <textarea x-model="marketingProduct.usp" @input="autoResize($el); saveData()" placeholder="Уникальное торговое предложение..." class="w-full mt-1 px-3 py-2.5 rounded-xl bg-transparent text-white text-xs border border-[#30363d] outline-none resize-none overflow-hidden"></textarea>
                             </div>
                         </div>
                     </div>
@@ -274,16 +277,6 @@
                                                             </div>
                                                         </template>
 
-                                                        <!-- Criteria -->
-                                                        <template x-if="a.criteria && (Array.isArray(a.criteria) ? a.criteria.length > 0 : a.criteria.trim())">
-                                                            <div class="space-y-1">
-                                                                <span class="text-[10px] font-bold text-amber-300 uppercase tracking-wider block">Критерии выбора:</span>
-                                                                <template x-for="line in splitLines(a.criteria)" :key="line">
-                                                                    <div class="text-zinc-300 pl-2 border-l-2 border-amber-400/40 py-0.5" x-text="line"></div>
-                                                                </template>
-                                                            </div>
-                                                        </template>
-
                                                         <!-- Fears -->
                                                         <template x-if="a.fears && (Array.isArray(a.fears) ? a.fears.length > 0 : a.fears.trim())">
                                                             <div class="space-y-1">
@@ -324,15 +317,15 @@
                                                             </div>
                                                         </template>
                                                             </div>
-                                                        </div>
-                                                    </template>
+                                                        </template>
+                                                    </div>
                                                 </div>
-                                            </div>
+                                            </template>
                                         </div>
-                                    </template>
+                                    </div>
                                 </div>
-                            </div>
-                        </template>
+                            </template>
+                        </div>
                     </div>
                 </template>
             </div>
@@ -340,7 +333,7 @@
 
         <!-- ================= SCREEN 2: PLATFORM DETAIL ================= -->
         <template x-if="currentScreen === 'platform_detail' && activePlatform">
-            <div class="space-y-4 modal-enter">
+            <div class="space-y-4 modal-enter px-2">
 
                 <!-- Tabs: Bank of Ideas / Calendar / Archive -->
                 <div class="flex items-center space-x-4">
@@ -759,7 +752,7 @@
                         <div class="grid grid-cols-2 gap-2">
                             <div>
                                 <label class="text-[10px] text-zinc-500 font-bold uppercase">Сегмент ЦА</label>
-                                <select x-model="currentPost.targetSegmentId" @change="currentPost.targetAvatarId = ''; currentPost.selectedInsights = []; debouncedSave()" class="w-full mt-1 px-2 py-2 rounded-lg bg-transparent text-white text-[11px] border border-[#30363d] outline-none">
+                                <select x-model="currentPost.targetSegmentId" @change="currentPost.targetAvatarId = ''; debouncedSave()" class="w-full mt-1 px-2 py-2 rounded-lg bg-transparent text-white text-[11px] border border-[#30363d] outline-none">
                                     <option value="">Выберите сегмент...</option>
                                     <template x-for="s in segments" :key="s.id">
                                         <option :value="s.id" x-text="s.name"></option>
@@ -768,7 +761,7 @@
                             </div>
                             <div>
                                 <label class="text-[10px] text-zinc-500 font-bold uppercase">Аватар</label>
-                                <select x-model="currentPost.targetAvatarId" @change="currentPost.selectedInsights = []; debouncedSave()" class="w-full mt-1 px-2 py-2 rounded-lg bg-transparent text-white text-[11px] border border-[#30363d] outline-none">
+                                <select x-model="currentPost.targetAvatarId" @change="debouncedSave()" class="w-full mt-1 px-2 py-2 rounded-lg bg-transparent text-white text-[11px] border border-[#30363d] outline-none">
                                     <option value="">Выберите аватара...</option>
                                     <template x-for="a in getAvatarsBySegment(currentPost.targetSegmentId)" :key="a.id">
                                         <option :value="a.id" x-text="a.name"></option>
@@ -776,9 +769,9 @@
                                 </select>
                             </div>
                         </div>
-                        <div class="space-y-2" x-data="{ insightDropdownOpen: false }">
-                            <label class="text-[10px] text-zinc-500 font-bold uppercase">Боли / Потребности / Цитаты аватара</label>
-
+                        <div class="space-y-2">
+                            <label class="text-[10px] text-zinc-500 font-bold uppercase">Боли / Потребности / Цитаты аватара (нажмите, чтобы выбрать несколько)</label>
+                            
                             <template x-if="!currentPost.targetAvatarId">
                                 <div class="text-[11px] text-zinc-500 italic p-2 rounded-lg bg-[#0d1117] border border-[#30363d]">
                                     Сначала выберите сегмент и аватар выше.
@@ -786,87 +779,83 @@
                             </template>
 
                             <template x-if="currentPost.targetAvatarId">
-                                <div class="relative" @click.away="insightDropdownOpen = false">
-                                    <button type="button" @click="insightDropdownOpen = !insightDropdownOpen"
-                                            class="w-full min-h-10 flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-[#0d1117] border border-[#30363d] text-left hover:border-zinc-500 transition">
-                                        <span class="flex-1 flex flex-wrap gap-1.5">
-                                            <template x-for="ins in getAvatarInsightsList().filter(item => Array.isArray(currentPost.selectedInsights) && currentPost.selectedInsights.includes(item.full))" :key="ins.full">
-                                                <span @click.stop="currentPost.selectedInsights = currentPost.selectedInsights.filter(value => value !== ins.full); debouncedSave()"
-                                                      title="Убрать выбранный пункт"
-                                                      class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#21262d] border border-[#3b434d] text-[10px] text-zinc-200 cursor-pointer hover:border-zinc-500">
-                                                    <span x-text="ins.text"></span>
-                                                    <span class="text-zinc-500">×</span>
-                                                </span>
-                                            </template>
-                                            <span x-show="!Array.isArray(currentPost.selectedInsights) || currentPost.selectedInsights.length === 0" class="text-[11px] text-zinc-500 py-1">Выбрать боли, потребности, критерии и цитаты...</span>
-                                        </span>
-                                        <i data-lucide="chevron-down" class="w-4 h-4 shrink-0 text-zinc-500"></i>
-                                    </button>
-
-                                    <div x-show="insightDropdownOpen" x-transition x-cloak
-                                         class="absolute left-0 right-0 top-full mt-1 z-50 max-h-56 overflow-y-auto p-1.5 rounded-xl bg-[#161b22] border border-[#30363d] shadow-2xl">
-                                        <template x-for="ins in getAvatarInsightsList()" :key="ins.full">
-                                            <button type="button"
-                                                    @click.stop="
-                                                        if (!Array.isArray(currentPost.selectedInsights)) currentPost.selectedInsights = [];
-                                                        const idx = currentPost.selectedInsights.indexOf(ins.full);
-                                                        if (idx > -1) currentPost.selectedInsights.splice(idx, 1);
-                                                        else currentPost.selectedInsights.push(ins.full);
-                                                        debouncedSave();
-                                                    "
-                                                    class="w-full flex items-start gap-2.5 px-2.5 py-2 rounded-lg text-left hover:bg-[#21262d] transition">
-                                                <span class="mt-0.5 w-4 h-4 shrink-0 rounded border flex items-center justify-center"
-                                                      :class="Array.isArray(currentPost.selectedInsights) && currentPost.selectedInsights.includes(ins.full) ? 'bg-zinc-200 border-zinc-200 text-black' : 'border-zinc-600 text-transparent'">
-                                                    <span class="text-[10px] font-bold">✓</span>
-                                                </span>
-                                                <span class="min-w-0">
-                                                    <span class="block text-[9px] uppercase tracking-wide text-zinc-500" x-text="ins.category"></span>
-                                                    <span class="block text-[11px] text-zinc-200" x-text="ins.text"></span>
-                                                </span>
-                                            </button>
-                                        </template>
-                                        <div x-show="getAvatarInsightsList().length === 0" class="px-2.5 py-3 text-[11px] text-zinc-500 text-center">
-                                            У этого аватара пока не заполнены боли, потребности или цитаты.
+                                <div class="flex flex-wrap gap-1.5 p-2 rounded-xl bg-[#0d1117] border border-[#30363d] max-h-48 overflow-y-auto">
+                                    <template x-for="ins in getAvatarInsightsList()" :key="ins.full">
+                                        <button type="button"
+                                                @click="
+                                                    if (!Array.isArray(currentPost.selectedInsights)) currentPost.selectedInsights = [];
+                                                    const idx = currentPost.selectedInsights.indexOf(ins.full);
+                                                    if (idx > -1) {
+                                                        currentPost.selectedInsights.splice(idx, 1);
+                                                    } else {
+                                                        currentPost.selectedInsights.push(ins.full);
+                                                    }
+                                                    debouncedSave();
+                                                "
+                                                class="px-2 py-1 rounded-lg text-[11px] font-medium transition text-left border cursor-pointer select-none"
+                                                :class="Array.isArray(currentPost.selectedInsights) && currentPost.selectedInsights.includes(ins.full) 
+                                                    ? 'bg-zinc-200 text-black border-zinc-200 font-bold shadow-sm' 
+                                                    : 'bg-[#161b22] text-zinc-300 border-[#30363d] hover:bg-[#21262d] hover:text-white'"
+                                                x-text="'[' + ins.category + '] ' + ins.text">
+                                        </button>
+                                    </template>
+                                    <template x-if="getAvatarInsightsList().length === 0">
+                                        <div class="text-[11px] text-zinc-500 italic py-1 text-center w-full">
+                                            У этого аватара еще не заполнены боли или цитаты в базе маркетинга.
                                         </div>
-                                    </div>
+                                    </template>
                                 </div>
                             </template>
 
-                            <textarea x-model="currentPost.targetInsight"
-                                      placeholder="Или введите свой инсайт..."
+                            <textarea x-model="currentPost.targetInsight" 
+                                      placeholder="Или введите свой инсайт..." 
                                       @input="autoResize($el); debouncedSave()"
                                       class="w-full mt-1 px-2 py-2 rounded-lg bg-transparent text-white text-[11px] border border-[#30363d] focus:border-zinc-500 outline-none resize-none overflow-hidden"></textarea>
-                            <div class="relative flex justify-end" x-data="{ aiCopyMenuOpen: false }" @click.away="aiCopyMenuOpen = false">
-                                <button type="button" @click="aiCopyMenuOpen = !aiCopyMenuOpen" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#0d1117] border border-[#30363d] text-[10px] text-zinc-300 hover:text-white">
-                                    <i data-lucide="ellipsis" class="w-4 h-4"></i><span>Для ИИ</span>
-                                </button>
-                                <div x-show="aiCopyMenuOpen" x-transition x-cloak class="absolute right-0 top-full mt-1 z-[70] w-64 p-1.5 rounded-xl bg-[#161b22] border border-[#30363d] shadow-2xl space-y-1">
-                                    <button @click="copyMarketingContext(); aiCopyMenuOpen = false" class="w-full text-left px-3 py-2 rounded-lg hover:bg-[#21262d] text-[11px] text-white flex items-center gap-2"><i data-lucide="copy" class="w-3.5 h-3.5"></i>Скопировать весь контекст</button>
-                                    <template x-if="aiCommands.length">
-                                        <div class="border-t border-[#30363d] pt-1 mt-1">
-                                            <div class="px-3 py-1 text-[9px] uppercase tracking-wider text-zinc-500">Мои команды</div>
-                                            <template x-for="cmd in aiCommands" :key="cmd.id">
-                                                <button @click="copyMarketingContext(cmd); aiCopyMenuOpen = false" class="w-full text-left px-3 py-2 rounded-lg hover:bg-[#21262d] text-[11px] text-zinc-200" x-text="cmd.name"></button>
-                                            </template>
-                                        </div>
-                                    </template>
-                                    <button @click="openSettingsModal = true; settingsSubView = 'commands'; aiCopyMenuOpen = false; $nextTick(() => { if (window.lucide) lucide.createIcons(); })" class="w-full text-left px-3 py-2 rounded-lg hover:bg-[#21262d] text-[10px] text-amber-300 border-t border-[#30363d] flex items-center gap-2"><i data-lucide="settings" class="w-3.5 h-3.5"></i>Настроить команды</button>
-                                </div>
-                            </div>
                         </div>
                     </div>
 
                     <div>
                         <div class="flex items-center justify-between">
-                            <label class="text-xs text-zinc-400 font-medium">Идея</label>
-                            <button @click="openIdeaLabModal()" class="p-1.5 rounded-xl bg-transparent hover:bg-[#161b22] text-amber-400 transition flex items-center justify-center border border-[#30363d]" title="Лаборатория идей">
-                                <i data-lucide="lightbulb" class="w-4 h-4"></i>
-                            </button>
+                            <label class="text-xs text-zinc-400 font-medium">Идеи (стопка)</label>
+                            <div class="flex items-center space-x-2">
+                                <button @click="openIdeaLabModal()" class="p-1.5 rounded-xl bg-transparent hover:bg-[#161b22] text-amber-400 transition flex items-center justify-center border border-[#30363d]" title="Лаборатория идей">
+                                    <i data-lucide="lightbulb" class="w-4 h-4"></i>
+                                </button>
+                                <button @click="addNewIdeaVariant()" class="p-1.5 rounded-xl bg-[#21262d] hover:bg-[#30363d] text-amber-400 transition flex items-center justify-center border border-[#30363d] shadow-md active:scale-95" title="Добавить новую идею">
+                                    <i data-lucide="plus" class="w-4 h-4"></i>
+                                </button>
+                            </div>
                         </div>
-                        <textarea x-model="currentPost.title" 
-                                  placeholder="О чем этот пост..." 
-                                  @input="autoResize($el); debouncedSave()"
-                                  class="w-full mt-1 px-3.5 py-3 rounded-xl bg-transparent text-white text-xs border border-[#30363d] focus:border-zinc-500 outline-none resize-none overflow-hidden"></textarea>
+
+                        <!-- Vertical Stack of Idea Boxes -->
+                        <div class="space-y-2.5 mt-2">
+                            <template x-for="(v, idx) in (currentPost.ideaLab && currentPost.ideaLab.variants ? currentPost.ideaLab.variants : [])" :key="idx">
+                                <div @click="switchIdeaVariant(idx)"
+                                     class="p-3 rounded-2xl border transition cursor-pointer space-y-2"
+                                     :class="(currentPost.ideaLab.selectedIndex === idx) ? 'bg-[#161b22] border-zinc-500 shadow-lg' : 'bg-[#0d1117] border-[#30363d] hover:border-zinc-600'">
+                                    
+                                    <div class="flex items-center justify-between">
+                                        <div class="flex items-center space-x-2">
+                                            <span class="w-2 h-2 rounded-full" :class="(currentPost.ideaLab.selectedIndex === idx) ? 'bg-zinc-300' : 'bg-zinc-600'"></span>
+                                            <span class="text-[10px] font-bold uppercase" :class="(currentPost.ideaLab.selectedIndex === idx) ? 'text-zinc-200' : 'text-zinc-400'" x-text="'Идея №' + (idx + 1)"></span>
+                                        </div>
+                                        <div class="flex items-center space-x-1">
+                                            <template x-if="currentPost.ideaLab && currentPost.ideaLab.variants && currentPost.ideaLab.variants.length > 1">
+                                                <button @click="removeIdeaVariant(idx, $event)" class="p-1 text-zinc-500 hover:text-red-400 transition" title="Удалить идею">
+                                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                                </button>
+                                            </template>
+                                        </div>
+                                    </div>
+
+                                    <textarea x-model="v.title" 
+                                              @input="if(currentPost.ideaLab.selectedIndex === idx) currentPost.title = v.title; autoResize($el); debouncedSave()"
+                                              @focus="switchIdeaVariant(idx)"
+                                              placeholder="О чем этот пост..." 
+                                              class="w-full px-3 py-2.5 rounded-xl bg-transparent text-white text-xs border border-[#30363d] focus:border-zinc-500 outline-none resize-none overflow-hidden"></textarea>
+                                </div>
+                            </template>
+                        </div>
                     </div>
 
                     <div>
@@ -1152,14 +1141,6 @@
                             <i data-lucide="chevron-right" class="w-4 h-4 text-zinc-500 group-hover:text-white transition"></i>
                         </button>
 
-                        <button @click="settingsSubView = 'commands'; $nextTick(() => { if (window.lucide) lucide.createIcons(); })" class="w-full py-2.5 px-3 rounded-xl bg-[#0d1117] hover:bg-[#21262d] text-zinc-200 border border-[#30363d] text-xs flex items-center justify-between transition group">
-                            <div class="flex items-center space-x-2.5">
-                                <i data-lucide="terminal-square" class="w-4 h-4 text-amber-400"></i>
-                                <span>Мои команды для ИИ</span>
-                            </div>
-                            <i data-lucide="chevron-right" class="w-4 h-4 text-zinc-500 group-hover:text-white transition"></i>
-                        </button>
-
                         <button @click="settingsSubView = 'ai'; $nextTick(() => { if (window.lucide) lucide.createIcons(); })" class="w-full py-2.5 px-3 rounded-xl bg-[#0d1117] hover:bg-[#21262d] text-zinc-200 border border-[#30363d] text-xs flex items-center justify-between transition group">
                             <div class="flex items-center space-x-2.5">
                                 <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i>
@@ -1216,43 +1197,6 @@
                         <button @click="saveGithubSettings()" class="w-full py-3 rounded-xl bg-[#21262d] hover:bg-[#30363d] text-white font-semibold text-xs transition border border-[#30363d]">
                             Сохранить настройки Gist
                         </button>
-                        <div class="text-[10px] text-zinc-400" x-text="syncStatusText"></div>
-                        <div x-show="syncErrorMessage" x-cloak class="text-[10px] text-red-400 break-words" x-text="syncErrorMessage"></div>
-                    </div>
-                </div>
-            </template>
-
-            <!-- USER AI COMMANDS SUB-VIEW -->
-            <template x-if="settingsSubView === 'commands'">
-                <div class="space-y-4">
-                    <div class="flex items-center justify-between pb-2 border-b border-[#30363d]">
-                        <div class="flex items-center space-x-2">
-                            <button @click="settingsSubView = 'main'; $nextTick(() => { if (window.lucide) lucide.createIcons(); })" class="p-1.5 rounded-xl bg-[#21262d] text-zinc-300 hover:text-white transition"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>
-                            <h3 class="text-base font-bold text-white">Мои команды для ИИ</h3>
-                        </div>
-                        <button @click="openSettingsModal = false" class="p-1.5 rounded-xl bg-[#21262d] text-zinc-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
-                    </div>
-                    <p class="text-[11px] text-zinc-500">Создавай свои команды и редактируй инструкции. Они появятся в меню редактора публикации.</p>
-                    <div class="space-y-2 max-h-[45vh] overflow-y-auto">
-                        <template x-for="cmd in aiCommands" :key="cmd.id">
-                            <div class="p-3 rounded-xl bg-[#0d1117] border border-[#30363d] flex items-center justify-between gap-3">
-                                <div class="min-w-0"><div class="text-xs font-semibold text-white truncate" x-text="cmd.name"></div><div class="text-[10px] text-zinc-500 truncate" x-text="cmd.prompt"></div></div>
-                                <div class="flex items-center gap-1 shrink-0">
-                                    <button @click="editAiCommand(cmd)" class="px-2 py-1 rounded-lg bg-[#21262d] text-[10px] text-zinc-300">Изменить</button>
-                                    <button @click="deleteAiCommand(cmd.id)" class="p-1.5 text-zinc-500 hover:text-red-400" title="Удалить"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
-                                </div>
-                            </div>
-                        </template>
-                        <div x-show="aiCommands.length === 0" class="text-center text-[11px] text-zinc-500 py-5">Пока нет команд. Создай первую.</div>
-                    </div>
-                    <div class="border-t border-[#30363d] pt-3 space-y-2">
-                        <div class="text-xs font-bold text-white" x-text="editingAiCommandId ? 'Редактировать команду' : 'Новая команда'"></div>
-                        <input x-model="aiCommandDraft.name" placeholder="Название команды" class="w-full px-3 py-2.5 rounded-xl bg-[#0d1117] text-white text-xs border border-[#30363d] outline-none">
-                        <textarea x-model="aiCommandDraft.prompt" rows="5" placeholder="Текст инструкции (промпт)" class="w-full px-3 py-2.5 rounded-xl bg-[#0d1117] text-white text-xs border border-[#30363d] outline-none resize-y"></textarea>
-                        <div class="flex gap-2">
-                            <button @click="saveAiCommand()" class="flex-1 py-2.5 rounded-xl bg-amber-500/20 text-amber-300 text-xs font-bold border border-amber-500/30">Сохранить команду</button>
-                            <button @click="resetAiCommandDraft()" class="px-3 py-2.5 rounded-xl bg-[#21262d] text-zinc-300 text-xs">Очистить</button>
-                        </div>
                     </div>
                 </div>
             </template>
@@ -1469,7 +1413,6 @@
                     <template x-for="attr in [
                         { key: 'pains', label: 'Боли и проблемы', placeholder: 'Добавить боль...' },
                         { key: 'needs', label: 'Потребности и желания', placeholder: 'Добавить потребность...' },
-                        { key: 'criteria', label: 'Критерии выбора', placeholder: 'Добавить критерий...' },
                         { key: 'fears', label: 'Страхи и сомнения', placeholder: 'Добавить страх...' },
                         { key: 'objections', label: 'Возражения', placeholder: 'Добавить возражение...' },
                         { key: 'triggers', label: 'Триггеры для покупки', placeholder: 'Добавить триггер...' },
@@ -1593,15 +1536,12 @@
 
                 // Modals
                 openSettingsModal: false,
-                settingsSubView: 'main', // 'main' | 'gist' | 'commands'
+                settingsSubView: 'main', // 'main' | 'gist'
                 openFormatsManager: false,
                 openNewPlatformModal: false,
                 openPostModal: false,
                 openScheduleModal: false,
                 openIdeaLab: false,
-                aiCommands: [],
-                editingAiCommandId: null,
-                aiCommandDraft: { name: '', prompt: '' },
 
                 // New platform form
                 newPlatform: { name: '', desc: '', color: '#39d353' },
@@ -1639,10 +1579,6 @@
                 segments: [], // { id, name, description }
                 avatars: [], // { id, segmentId, name, description, pains, needs, criteria, fears, objections, triggers, quotes }
                 observations: [], // { id, text, category, avatarIds: [] }
-                deletedMarketingRecords: [],
-                syncErrorMessage: '',
-                _isSyncing: false,
-                _syncPending: false,
 
                 openSegmentModal: false,
                 openAvatarModal: false,
@@ -1663,26 +1599,19 @@
                 },
                 saveSegment() {
                     if (!this.currentSegment.name.trim()) return;
-                    const now = new Date().toISOString();
                     if (this.currentSegment.id) {
                         const idx = this.segments.findIndex(s => s.id === this.currentSegment.id);
-                        if (idx !== -1) this.segments[idx] = { ...this.currentSegment, updatedAt: now };
+                        if (idx !== -1) this.segments[idx] = { ...this.currentSegment };
                     } else {
-                        this.segments.push({ ...this.currentSegment, id: 'seg_' + Date.now(), createdAt: now, updatedAt: now });
+                        this.segments.push({ ...this.currentSegment, id: 'seg_' + Date.now() });
                     }
                     this.openSegmentModal = false;
                     this.saveData();
                 },
                 deleteSegment(id) {
                     if (confirm('Удалить сегмент и все связанные данные?')) {
-                        const now = new Date().toISOString();
-                        if (!Array.isArray(this.deletedMarketingRecords)) this.deletedMarketingRecords = [];
-                        this.deletedMarketingRecords.push({ id: String(id), type: 'segment', deletedAt: now });
-                        this.avatars.filter(a => String(a.segmentId) === String(id)).forEach(a => {
-                            this.deletedMarketingRecords.push({ id: String(a.id), type: 'avatar', deletedAt: now });
-                        });
-                        this.segments = this.segments.filter(s => String(s.id) !== String(id));
-                        this.avatars = this.avatars.filter(a => String(a.segmentId) !== String(id));
+                        this.segments = this.segments.filter(s => s.id !== id);
+                        this.avatars = this.avatars.filter(a => a.segmentId !== id);
                         this.saveData();
                     }
                 },
@@ -1706,7 +1635,7 @@
                 },
                 editAvatar(a) {
                     const copy = JSON.parse(JSON.stringify(a));
-                    ['pains', 'needs', 'criteria', 'fears', 'objections', 'triggers', 'quotes'].forEach(key => {
+                    ['pains', 'needs', 'fears', 'objections', 'triggers', 'quotes'].forEach(key => {
                         if (!Array.isArray(copy[key])) {
                             if (typeof copy[key] === 'string' && copy[key].trim()) {
                                 copy[key] = copy[key].split('\n').map(l => l.trim()).filter(Boolean);
@@ -1732,37 +1661,19 @@
                     }
                 },
                 saveAvatar() {
-                    if (!this.currentAvatar.name.trim() || !this.currentAvatar.segmentId) {
-                        alert('Укажи имя аватара и выбери сегмент.');
-                        return;
-                    }
-                    const now = new Date().toISOString();
-                    const avatar = { ...this.currentAvatar, updatedAt: now };
-                    ['pains', 'needs', 'criteria', 'fears', 'objections', 'triggers', 'quotes'].forEach(key => {
-                        avatar[key] = this.splitLines(avatar[key]);
-                    });
-                    if (avatar.id) {
-                        const idx = this.avatars.findIndex(a => String(a.id) === String(avatar.id));
-                        if (idx !== -1) {
-                            avatar.createdAt = this.avatars[idx].createdAt || now;
-                            this.avatars[idx] = avatar;
-                        } else {
-                            avatar.createdAt = avatar.createdAt || now;
-                            this.avatars.push(avatar);
-                        }
+                    if (!this.currentAvatar.name.trim() || !this.currentAvatar.segmentId) return;
+                    if (this.currentAvatar.id) {
+                        const idx = this.avatars.findIndex(a => a.id === this.currentAvatar.id);
+                        if (idx !== -1) this.avatars[idx] = { ...this.currentAvatar };
                     } else {
-                        avatar.id = 'ava_' + Date.now();
-                        avatar.createdAt = now;
-                        this.avatars.push(avatar);
+                        this.avatars.push({ ...this.currentAvatar, id: 'ava_' + Date.now() });
                     }
                     this.openAvatarModal = false;
                     this.saveData();
                 },
                 deleteAvatar(id) {
                     if (confirm('Удалить аватар?')) {
-                        if (!Array.isArray(this.deletedMarketingRecords)) this.deletedMarketingRecords = [];
-                        this.deletedMarketingRecords.push({ id: String(id), type: 'avatar', deletedAt: new Date().toISOString() });
-                        this.avatars = this.avatars.filter(a => String(a.id) !== String(id));
+                        this.avatars = this.avatars.filter(a => a.id !== id);
                         this.saveData();
                     }
                 },
@@ -1781,12 +1692,14 @@
                     const a = this.avatars.find(x => x.id === this.currentPost.targetAvatarId);
                     if (!a) return [];
                     let list = [];
-                    ['pains', 'needs', 'criteria', 'quotes'].forEach(key => {
+                    ['pains', 'needs', 'fears', 'objections', 'triggers', 'quotes'].forEach(key => {
                         const items = this.splitLines(a[key]);
                         const titles = {
                             pains: 'Боль: ',
                             needs: 'Потребность: ',
-                            criteria: 'Критерий: ',
+                            fears: 'Страх: ',
+                            objections: 'Возражение: ',
+                            triggers: 'Триггер: ',
                             quotes: 'Цитата: '
                         };
                         items.forEach(item => {
@@ -2058,9 +1971,13 @@
                     return (temp.innerText || temp.textContent || '').replace(/\s+/g, ' ').trim();
                 },
 
+                getCleanText(html) {
+                    return this.stripHtml(html);
+                },
+
                 getBlockWordCount(text) {
                     if (!text) return 0;
-                    const cleanText = getCleanText(text).trim();
+                    const cleanText = this.getCleanText(text).trim();
                     if (!cleanText) return 0;
                     return cleanText.split(/\s+/).filter(word => word.length > 0).length;
                 },
@@ -2093,12 +2010,10 @@
                 },
 
                 safeGetStorage(key) {
-                    try { return localStorage.getItem(key); }
-                    catch (e) { console.error('Не удалось прочитать localStorage:', key, e); return null; }
+                    try { return localStorage.getItem(key); } catch(e) { return null; }
                 },
                 safeSetStorage(key, val) {
-                    try { localStorage.setItem(key, val); return true; }
-                    catch (e) { console.error('Не удалось сохранить localStorage:', key, e); return false; }
+                    try { localStorage.setItem(key, val); } catch(e) {}
                 },
 
                 initApp() {
@@ -2110,8 +2025,6 @@
 
                     const savedPosts = this.safeGetStorage('cp_posts_v1');
                     if (savedPosts) { try { this.posts = JSON.parse(savedPosts); } catch(e){} }
-                    const savedAiCommands = this.safeGetStorage('cp_ai_commands_v1');
-                    if (savedAiCommands) { try { this.aiCommands = JSON.parse(savedAiCommands) || []; } catch(e){} }
 
                     const savedMktProduct = this.safeGetStorage('cp_mkt_product_v1');
                     if (savedMktProduct) { try { this.marketingProduct = JSON.parse(savedMktProduct); } catch(e){} }
@@ -2121,8 +2034,6 @@
                     if (savedAvatars) { try { this.avatars = JSON.parse(savedAvatars); } catch(e){} }
                     const savedObservations = this.safeGetStorage('cp_mkt_observations_v1');
                     if (savedObservations) { try { this.observations = JSON.parse(savedObservations); } catch(e){} }
-                    const savedDeletedMarketingRecords = this.safeGetStorage('cp_mkt_deleted_v1');
-                    if (savedDeletedMarketingRecords) { try { this.deletedMarketingRecords = JSON.parse(savedDeletedMarketingRecords) || []; } catch(e){} }
 
                     this.githubToken = this.safeGetStorage('cp_github_token') || '';
                     this.gistId = this.safeGetStorage('cp_gist_id') || '';
@@ -2162,107 +2073,26 @@
                     });
                 },
 
-                saveMarketingProduct() {
-                    this.marketingProduct.updatedAt = new Date().toISOString();
-                    this.saveData();
-                },
-
-                resetAiCommandDraft() {
-                    this.editingAiCommandId = null;
-                    this.aiCommandDraft = { name: '', prompt: '' };
-                },
-                editAiCommand(command) {
-                    this.editingAiCommandId = command.id;
-                    this.aiCommandDraft = { name: command.name || '', prompt: command.prompt || '' };
-                },
-                saveAiCommand() {
-                    const name = (this.aiCommandDraft.name || '').trim();
-                    const prompt = (this.aiCommandDraft.prompt || '').trim();
-                    if (!name || !prompt) { alert('Заполни название и текст инструкции.'); return; }
-                    if (this.editingAiCommandId) {
-                        const item = this.aiCommands.find(x => x.id === this.editingAiCommandId);
-                        if (item) { item.name = name; item.prompt = prompt; item.updatedAt = new Date().toISOString(); }
-                    } else {
-                        this.aiCommands.push({ id: 'cmd_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), name, prompt, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
-                    }
-                    this.saveData();
-                    this.resetAiCommandDraft();
-                },
-                deleteAiCommand(id) {
-                    if (!confirm('Удалить эту команду?')) return;
-                    if (!Array.isArray(this.deletedMarketingRecords)) this.deletedMarketingRecords = [];
-                    this.deletedMarketingRecords.push({ id: String(id), type: 'aiCommand', deletedAt: new Date().toISOString() });
-                    this.aiCommands = this.aiCommands.filter(x => String(x.id) !== String(id));
-                    if (this.editingAiCommandId === id) this.resetAiCommandDraft();
-                    this.saveData();
-                },
-                buildMarketingContext() {
-                    const product = this.marketingProduct || {};
-                    const segment = this.segments.find(x => String(x.id) === String(this.currentPost.targetSegmentId));
-                    const avatar = this.avatars.find(x => String(x.id) === String(this.currentPost.targetAvatarId));
-                    const lines = ['КОНТЕКСТ ДЛЯ РАБОТЫ С КОНТЕНТОМ', '', 'ПРОДУКТ',
-                        'Название: ' + (product.name || 'Не указано'),
-                        'Описание: ' + (product.description || 'Не указано'),
-                        'УТП / Оффер: ' + (product.usp || 'Не указано'), '', 'СЕГМЕНТ',
-                        'Название: ' + (segment?.name || 'Не выбран'),
-                        'Описание: ' + (segment?.description || 'Не указано'), '', 'АВАТАР'];
-                    if (avatar) {
-                        lines.push('Имя: ' + (avatar.name || 'Не указано'));
-                        lines.push('Описание: ' + (avatar.description || 'Не указано'));
-                        const labels = { pains: 'Боли и проблемы', needs: 'Потребности и желания', criteria: 'Критерии', fears: 'Страхи', objections: 'Возражения', triggers: 'Триггеры', quotes: 'Цитаты из жизни' };
-                        Object.keys(labels).forEach(key => {
-                            const values = this.splitLines(avatar[key]);
-                            lines.push(labels[key] + ':');
-                            lines.push(values.length ? values.map(v => '- ' + v).join('\n') : '- Не заполнено');
-                        });
-                    } else lines.push('Аватар не выбран.');
-                    lines.push('', 'ВЫБРАННЫЕ ХАРАКТЕРИСТИКИ');
-                    const selected = Array.isArray(this.currentPost.selectedInsights) ? this.currentPost.selectedInsights : [];
-                    lines.push(selected.length ? selected.map(v => '- ' + v).join('\n') : 'Не выбраны.');
-                    lines.push('', 'МОЙ ИНСАЙТ', this.currentPost.targetInsight?.trim() || 'Не указан.');
-                    return lines.join('\n');
-                },
-                async copyMarketingContext(command = null) {
-                    const content = this.buildMarketingContext() + (command ? '\n\nИНСТРУКЦИЯ / ЗАДАЧА\n' + command.prompt : '');
-                    try {
-                        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(content);
-                        else {
-                            const area = document.createElement('textarea');
-                            area.value = content; area.style.position = 'fixed'; area.style.opacity = '0';
-                            document.body.appendChild(area); area.select();
-                            const ok = document.execCommand('copy'); area.remove();
-                            if (!ok) throw new Error('Clipboard copy failed');
-                        }
-                        alert(command ? 'Контекст и команда скопированы.' : 'Контекст скопирован.');
-                    } catch (error) {
-                        console.error(error);
-                        alert('Не удалось скопировать. Проверь разрешение браузера на буфер обмена.');
-                    }
-                },
-
                 saveData() {
-                    const entries = [
-                        ['cp_platforms_v1', this.platforms], ['cp_formats_v1', this.formats],
-                        ['cp_posts_v1', this.posts], ['cp_ai_commands_v1', this.aiCommands],
-                        ['cp_ai_keys_v1', this.aiKeys], ['cp_active_ai_key_id', this.activeAiKeyId],
-                        ['cp_mkt_product_v1', this.marketingProduct], ['cp_mkt_segments_v1', this.segments],
-                        ['cp_mkt_avatars_v1', this.avatars], ['cp_mkt_observations_v1', this.observations],
-                        ['cp_mkt_deleted_v1', this.deletedMarketingRecords || []]
-                    ];
-                    const failedKeys = [];
-                    for (const [key, value] of entries) {
-                        let serialized;
-                        try { serialized = typeof value === 'string' ? value : JSON.stringify(value); }
-                        catch (error) { console.error('Ошибка подготовки данных к сохранению:', key, error); failedKeys.push(key); continue; }
-                        if (!this.safeSetStorage(key, serialized)) failedKeys.push(key);
+                    try {
+                        this.safeSetStorage('cp_platforms_v1', JSON.stringify(this.platforms));
+                        this.safeSetStorage('cp_formats_v1', JSON.stringify(this.formats));
+                        this.safeSetStorage('cp_posts_v1', JSON.stringify(this.posts));
+                        this.safeSetStorage('cp_ai_keys_v1', JSON.stringify(this.aiKeys));
+                        this.safeSetStorage('cp_active_ai_key_id', this.activeAiKeyId);
+                        
+                        this.safeSetStorage('cp_mkt_product_v1', JSON.stringify(this.marketingProduct));
+                        this.safeSetStorage('cp_mkt_segments_v1', JSON.stringify(this.segments));
+                        this.safeSetStorage('cp_mkt_avatars_v1', JSON.stringify(this.avatars));
+                        this.safeSetStorage('cp_mkt_observations_v1', JSON.stringify(this.observations));
+                    } catch (e) {
+                        console.error('Storage quota exceeded:', e);
+                        alert('Внимание: память браузера (localStorage) переполнена изображениями! Удалите старые посты.');
                     }
-                    if (failedKeys.length) {
-                        this.syncStatus = this.githubToken ? 'error' : 'local';
-                        alert('Не удалось сохранить часть данных в браузере. Освободи место или проверь настройки хранения. Проблемные разделы: ' + failedKeys.join(', '));
-                        return false;
+
+                    if (this.githubToken && this.gistId) {
+                        this.debouncedSyncGist();
                     }
-                    if (this.githubToken) this.debouncedSyncGist();
-                    return true;
                 },
 
                 debouncedSyncGist() {
@@ -2424,6 +2254,19 @@
                 },
                 savePostInternal() {
                     if (!this.currentPost) return;
+                    if (this.currentPost.ideaLab && this.currentPost.ideaLab.variants && this.currentPost.ideaLab.variants.length > 0) {
+                        const idx = this.currentPost.ideaLab.selectedIndex || 0;
+                        if (this.currentPost.ideaLab.variants[idx]) {
+                            this.currentPost.ideaLab.variants[idx].title = this.currentPost.title;
+                            this.currentPost.ideaLab.variants[idx].formatId = this.currentPost.formatId;
+                            this.currentPost.ideaLab.variants[idx].blocks = JSON.parse(JSON.stringify(this.currentPost.blocks));
+                            this.currentPost.ideaLab.variants[idx].blockImages = JSON.parse(JSON.stringify(this.currentPost.blockImages || {}));
+                            this.currentPost.ideaLab.variants[idx].targetSegmentId = this.currentPost.targetSegmentId;
+                            this.currentPost.ideaLab.variants[idx].targetAvatarId = this.currentPost.targetAvatarId;
+                            this.currentPost.ideaLab.variants[idx].targetInsight = this.currentPost.targetInsight;
+                            this.currentPost.ideaLab.variants[idx].selectedInsights = JSON.parse(JSON.stringify(this.currentPost.selectedInsights || []));
+                        }
+                    }
                     if (this.editingPostId) {
                         const idx = this.posts.findIndex(p => p.id === this.editingPostId);
                         if (idx !== -1) {
@@ -2463,12 +2306,23 @@
                         status: 'idea',
                         results: { views: '', likes: '', leads: '' },
                         ideaLab: { 
-                            variants: [{ text: '', formulas: { emotion: '', contradiction: '', urgency: '', quantity: '' } }], 
+                            variants: [{ 
+                                title: '', 
+                                formatId: defaultFormat, 
+                                blocks: {}, 
+                                blockImages: {}, 
+                                targetSegmentId: '', 
+                                targetAvatarId: '', 
+                                targetInsight: '', 
+                                selectedInsights: [],
+                                formulas: { emotion: '', contradiction: '', urgency: '', quantity: '' } 
+                            }], 
                             selectedIndex: 0 
                         },
                         targetSegmentId: '',
                         targetAvatarId: '',
-                        targetInsight: ''
+                        targetInsight: '',
+                        selectedInsights: []
                     };
                     this.openPostModal = true;
                 },
@@ -2476,9 +2330,10 @@
                 openNewPostModalForFormat(fmtId) {
                     if (!this.activePlatform) return;
                     this.editingPostId = null;
+                    const defaultFormat = fmtId || (this.formats[0] ? this.formats[0].id : '');
                     this.currentPost = {
                         platformId: this.activePlatform.id,
-                        formatId: fmtId,
+                        formatId: defaultFormat,
                         title: '',
                         blocks: {},
                         blockImages: {},
@@ -2486,12 +2341,23 @@
                         status: 'idea',
                         results: { views: '', likes: '', leads: '' },
                         ideaLab: { 
-                            variants: [{ text: '', formulas: { emotion: '', contradiction: '', urgency: '', quantity: '' } }], 
+                            variants: [{ 
+                                title: '', 
+                                formatId: defaultFormat, 
+                                blocks: {}, 
+                                blockImages: {}, 
+                                targetSegmentId: '', 
+                                targetAvatarId: '', 
+                                targetInsight: '', 
+                                selectedInsights: [],
+                                formulas: { emotion: '', contradiction: '', urgency: '', quantity: '' } 
+                            }], 
                             selectedIndex: 0 
                         },
                         targetSegmentId: '',
                         targetAvatarId: '',
-                        targetInsight: ''
+                        targetInsight: '',
+                        selectedInsights: []
                     };
                     this.openPostModal = true;
                 },
@@ -2502,13 +2368,153 @@
                     if (!this.currentPost.blockImages) {
                         this.currentPost.blockImages = {};
                     }
-                    if (!this.currentPost.ideaLab || !this.currentPost.ideaLab.variants) {
+                    if (!this.currentPost.ideaLab || !this.currentPost.ideaLab.variants || this.currentPost.ideaLab.variants.length === 0) {
                         this.currentPost.ideaLab = { 
-                            variants: [{ text: post.title || '', formulas: { emotion: '', contradiction: '', urgency: '', quantity: '' } }], 
+                            variants: [], 
                             selectedIndex: 0 
                         };
                     }
+                    if (this.currentPost.ideaLab.variants.length === 0) {
+                        this.currentPost.ideaLab.variants.push({
+                            title: post.title || '',
+                            formatId: post.formatId || (this.formats[0] ? this.formats[0].id : ''),
+                            blocks: JSON.parse(JSON.stringify(post.blocks || {})),
+                            blockImages: JSON.parse(JSON.stringify(post.blockImages || {})),
+                            targetSegmentId: post.targetSegmentId || '',
+                            targetAvatarId: post.targetAvatarId || '',
+                            targetInsight: post.targetInsight || '',
+                            selectedInsights: JSON.parse(JSON.stringify(post.selectedInsights || [])),
+                            formulas: { emotion: '', contradiction: '', urgency: '', quantity: '' }
+                        });
+                    } else {
+                        this.currentPost.ideaLab.variants.forEach((v, i) => {
+                            if (!v.blocks || Object.keys(v.blocks).length === 0) {
+                                if (i === 0 && post.blocks && Object.keys(post.blocks).length > 0) {
+                                    v.blocks = JSON.parse(JSON.stringify(post.blocks));
+                                } else {
+                                    v.blocks = {};
+                                }
+                            }
+                            if (!v.formatId) {
+                                v.formatId = post.formatId || (this.formats[0] ? this.formats[0].id : '');
+                            }
+                            if (!v.title && i === 0) {
+                                v.title = post.title || '';
+                            }
+                        });
+                    }
+
+                    const idx = this.currentPost.ideaLab.selectedIndex || 0;
+                    const v = this.currentPost.ideaLab.variants[idx] || this.currentPost.ideaLab.variants[0];
+                    if (v) {
+                        this.currentPost.title = v.title || post.title || '';
+                        this.currentPost.formatId = v.formatId || post.formatId || (this.formats[0] ? this.formats[0].id : '');
+                        this.currentPost.blocks = JSON.parse(JSON.stringify(v.blocks && Object.keys(v.blocks).length > 0 ? v.blocks : (post.blocks || {})));
+                        this.currentPost.blockImages = JSON.parse(JSON.stringify(v.blockImages || post.blockImages || {}));
+                        this.currentPost.targetSegmentId = v.targetSegmentId || post.targetSegmentId || '';
+                        this.currentPost.targetAvatarId = v.targetAvatarId || post.targetAvatarId || '';
+                        this.currentPost.targetInsight = v.targetInsight || post.targetInsight || '';
+                        this.currentPost.selectedInsights = JSON.parse(JSON.stringify(v.selectedInsights || post.selectedInsights || []));
+                    }
                     this.openPostModal = true;
+                },
+
+                switchIdeaVariant(targetIdx) {
+                    if (!this.currentPost.ideaLab || !this.currentPost.ideaLab.variants) return;
+                    const currentIdx = this.currentPost.ideaLab.selectedIndex || 0;
+                    if (currentIdx === targetIdx) return;
+
+                    const currVar = this.currentPost.ideaLab.variants[currentIdx];
+                    if (currVar) {
+                        currVar.title = this.currentPost.title;
+                        currVar.formatId = this.currentPost.formatId;
+                        currVar.blocks = JSON.parse(JSON.stringify(this.currentPost.blocks));
+                        currVar.blockImages = JSON.parse(JSON.stringify(this.currentPost.blockImages || {}));
+                        currVar.targetSegmentId = this.currentPost.targetSegmentId;
+                        currVar.targetAvatarId = this.currentPost.targetAvatarId;
+                        currVar.targetInsight = this.currentPost.targetInsight;
+                        currVar.selectedInsights = JSON.parse(JSON.stringify(this.currentPost.selectedInsights || []));
+                    }
+
+                    this.currentPost.ideaLab.selectedIndex = targetIdx;
+
+                    const targetVar = this.currentPost.ideaLab.variants[targetIdx];
+                    if (targetVar) {
+                        this.currentPost.title = targetVar.title || '';
+                        this.currentPost.formatId = targetVar.formatId || (this.formats[0] ? this.formats[0].id : '');
+                        this.currentPost.blocks = JSON.parse(JSON.stringify(targetVar.blocks || {}));
+                        this.currentPost.blockImages = JSON.parse(JSON.stringify(targetVar.blockImages || {}));
+                        this.currentPost.targetSegmentId = targetVar.targetSegmentId || '';
+                        this.currentPost.targetAvatarId = targetVar.targetAvatarId || '';
+                        this.currentPost.targetInsight = targetVar.targetInsight || '';
+                        this.currentPost.selectedInsights = JSON.parse(JSON.stringify(targetVar.selectedInsights || []));
+                    }
+
+                    this.$nextTick(() => {
+                        if (window.lucide) lucide.createIcons();
+                        document.querySelectorAll('[data-block-key]').forEach(el => {
+                            const key = el.getAttribute('data-block-key');
+                            if (this.currentPost.blocks && this.currentPost.blocks[key]) {
+                                el.innerHTML = fixImageWrappersInHtml(this.currentPost.blocks[key]);
+                            } else {
+                                el.innerHTML = '';
+                            }
+                        });
+                        const textareas = document.querySelectorAll('#openPostModal textarea');
+                        textareas.forEach(el => {
+                            el.style.height = '';
+                            el.style.height = el.scrollHeight + 'px';
+                        });
+                    });
+                },
+
+                addNewIdeaVariant() {
+                    if (!this.currentPost.ideaLab) {
+                        this.currentPost.ideaLab = { variants: [], selectedIndex: 0 };
+                    }
+                    const currentIdx = this.currentPost.ideaLab.selectedIndex || 0;
+                    const currVar = this.currentPost.ideaLab.variants[currentIdx];
+                    if (currVar) {
+                        currVar.title = this.currentPost.title;
+                        currVar.formatId = this.currentPost.formatId;
+                        currVar.blocks = JSON.parse(JSON.stringify(this.currentPost.blocks));
+                        currVar.blockImages = JSON.parse(JSON.stringify(this.currentPost.blockImages || {}));
+                        currVar.targetSegmentId = this.currentPost.targetSegmentId;
+                        currVar.targetAvatarId = this.currentPost.targetAvatarId;
+                        currVar.targetInsight = this.currentPost.targetInsight;
+                        currVar.selectedInsights = JSON.parse(JSON.stringify(this.currentPost.selectedInsights || []));
+                    }
+
+                    const defaultFormat = this.formats[0] ? this.formats[0].id : '';
+                    this.currentPost.ideaLab.variants.push({
+                        title: '',
+                        formatId: defaultFormat,
+                        blocks: {},
+                        blockImages: {},
+                        targetSegmentId: '',
+                        targetAvatarId: '',
+                        targetInsight: '',
+                        selectedInsights: [],
+                        formulas: { emotion: '', contradiction: '', urgency: '', quantity: '' }
+                    });
+
+                    const newIdx = this.currentPost.ideaLab.variants.length - 1;
+                    this.switchIdeaVariant(newIdx);
+                },
+
+                removeIdeaVariant(idx, $event) {
+                    if ($event) $event.stopPropagation();
+                    if (!this.currentPost.ideaLab || this.currentPost.ideaLab.variants.length <= 1) {
+                        alert('Нельзя удалить последнюю идею');
+                        return;
+                    }
+                    this.currentPost.ideaLab.variants.splice(idx, 1);
+                    let newIdx = this.currentPost.ideaLab.selectedIndex;
+                    if (newIdx >= this.currentPost.ideaLab.variants.length) {
+                        newIdx = this.currentPost.ideaLab.variants.length - 1;
+                    }
+                    this.currentPost.ideaLab.selectedIndex = -1;
+                    this.switchIdeaVariant(newIdx);
                 },
 
                 openIdeaLabModal() {
@@ -3088,156 +3094,146 @@ ${structure}
                 },
 
                 saveGithubSettings() {
-                    const token = (this.githubToken || '').trim();
-                    const gist = (this.gistId || '').trim();
-                    if (!token) { alert('Вставь GitHub Personal Access Token.'); return; }
-                    if (!this.safeSetStorage('cp_github_token', token) || !this.safeSetStorage('cp_gist_id', gist)) {
-                        alert('Не удалось сохранить настройки GitHub в браузере.');
-                        return;
-                    }
-                    this.githubToken = token;
-                    this.gistId = gist;
+                    this.safeSetStorage('cp_github_token', this.githubToken.trim());
+                    this.safeSetStorage('cp_gist_id', this.gistId.trim());
+                    alert('Настройки GitHub сохранены!');
                     this.openSettingsModal = false;
                     this.syncWithGist();
                 },
 
-                mergeRecordsByUpdatedAt(localItems, remoteItems) {
-                    const merged = new Map();
-                    (Array.isArray(remoteItems) ? remoteItems : []).forEach(item => {
-                        if (item && item.id != null) merged.set(String(item.id), item);
-                    });
-                    (Array.isArray(localItems) ? localItems : []).forEach(item => {
-                        if (!item || item.id == null) return;
-                        const key = String(item.id);
-                        const remote = merged.get(key);
-                        if (!remote) { merged.set(key, item); return; }
-                        const localTime = Date.parse(item.updatedAt || item.createdAt || '') || 0;
-                        const remoteTime = Date.parse(remote.updatedAt || remote.createdAt || '') || 0;
-                        if (localTime >= remoteTime) merged.set(key, item);
-                    });
-                    return Array.from(merged.values());
-                },
-
-                applyMarketingTombstones() {
-                    const deleted = Array.isArray(this.deletedMarketingRecords) ? this.deletedMarketingRecords : [];
-                    const deletedIds = new Set(deleted.map(item => String(item.id)));
-                    this.segments = this.segments.filter(item => !deletedIds.has(String(item.id)));
-                    this.avatars = this.avatars.filter(item => !deletedIds.has(String(item.id)) && !deletedIds.has(String(item.segmentId)));
-                    this.aiCommands = this.aiCommands.filter(item => !deletedIds.has(String(item.id)));
-                },
-
                 async syncWithGist() {
-                    if (!this.githubToken || !this.githubToken.trim()) { this.syncStatus = 'local'; return; }
-                    if (this._isSyncing) { this._syncPending = true; return; }
-                    this._isSyncing = true;
-
+                    if (!this.githubToken) return;
+                    this.syncStatus = 'syncing';
                     try {
-                    await (async () => {
-                        this.syncStatus = 'syncing';
-                        this.syncErrorMessage = '';
-                        const headers = {
-                            'Authorization': `Bearer ${this.githubToken.trim()}`,
-                            'Accept': 'application/vnd.github+json',
-                            'X-GitHub-Api-Version': '2022-11-28',
-                            'Content-Type': 'application/json'
-                        };
-                        const errorFor = async (response) => {
-                            let message = '';
-                            try { const body = await response.json(); message = body.message || ''; } catch (_) {}
-                            return `GitHub ${response.status}${message ? ': ' + message : ''}`;
-                        };
-                        const payload = () => ({
-                            platforms: this.platforms, formats: this.formats, posts: this.posts,
-                            marketingProduct: this.marketingProduct, segments: this.segments, avatars: this.avatars,
-                            observations: this.observations, aiCommands: this.aiCommands,
-                            deletedMarketingRecords: this.deletedMarketingRecords || [], updatedAt: new Date().toISOString()
-                        });
-                        try {
-                            // Find the existing Gist first; do not create a second one just because the ID is absent locally.
-                            if (!this.gistId) {
-                                const listRes = await fetch('https://api.github.com/gists?per_page=100', { headers });
-                                if (!listRes.ok) throw new Error(await errorFor(listRes));
-                                const list = await listRes.json();
-                                const existing = list.find(g => g.description === 'ContentPlannerData' && g.files && g.files['content_plan.json']);
+                        const headers = { 'Authorization': `token ${this.githubToken.trim()}` };
+
+                        if (!this.gistId) {
+                            let res = await fetch('https://api.github.com/gists', { headers });
+                            if (res.ok) {
+                                let gists = await res.json();
+                                let existing = gists.find(g => g.description === 'ContentPlannerData');
                                 if (existing) {
                                     this.gistId = existing.id;
-                                    if (!this.safeSetStorage('cp_gist_id', this.gistId)) throw new Error('Не удалось сохранить Gist ID в браузере.');
+                                    this.safeSetStorage('cp_gist_id', this.gistId);
                                 }
                             }
-
-                            // Create only when the account has no matching Gist.
-                            if (!this.gistId) {
-                                const createRes = await fetch('https://api.github.com/gists', {
-                                    method: 'POST', headers,
-                                    body: JSON.stringify({ description: 'ContentPlannerData', public: false,
-                                        files: { 'content_plan.json': { content: JSON.stringify(payload(), null, 2) } } })
-                                });
-                                if (!createRes.ok) throw new Error(await errorFor(createRes));
-                                const created = await createRes.json();
-                                if (!created.id) throw new Error('GitHub не вернул ID созданного Gist.');
-                                this.gistId = created.id;
-                                if (!this.safeSetStorage('cp_gist_id', this.gistId)) throw new Error('Gist создан, но его ID не сохранился в браузере. Сохрани этот ID вручную: ' + this.gistId);
-                                this.syncStatus = 'synced';
-                                return;
-                            }
-
-                            // A failed pull must never be followed by a push.
-                            const getRes = await fetch(`https://api.github.com/gists/${encodeURIComponent(this.gistId)}?t=${Date.now()}`, { headers });
-                            if (!getRes.ok) throw new Error(await errorFor(getRes));
-                            const gist = await getRes.json();
-                            const file = gist.files && gist.files['content_plan.json'];
-                            if (!file) throw new Error('В Gist нет content_plan.json. Данные не перезаписывал.');
-                            let remoteText = file.content;
-                            if (file.truncated && file.raw_url) {
-                                const rawRes = await fetch(file.raw_url, { headers });
-                                if (!rawRes.ok) throw new Error(await errorFor(rawRes));
-                                remoteText = await rawRes.text();
-                            }
-                            let remote;
-                            try { remote = JSON.parse(remoteText); }
-                            catch (_) { throw new Error('content_plan.json содержит некорректный JSON. Данные не перезаписывал.'); }
-
-                            if (Array.isArray(remote.posts)) this.posts = this.mergeRecordsByUpdatedAt(this.posts, remote.posts).sort((a,b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
-                            if (Array.isArray(remote.platforms)) this.platforms = this.mergeRecordsByUpdatedAt(this.platforms, remote.platforms);
-                            if (Array.isArray(remote.formats)) this.formats = this.mergeRecordsByUpdatedAt(this.formats, remote.formats);
-                            if (remote.marketingProduct) {
-                                const lt = Date.parse(this.marketingProduct?.updatedAt || '') || 0;
-                                const rt = Date.parse(remote.marketingProduct.updatedAt || '') || 0;
-                                if (!this.marketingProduct || rt > lt) this.marketingProduct = remote.marketingProduct;
-                            }
-                            if (Array.isArray(remote.segments)) this.segments = this.mergeRecordsByUpdatedAt(this.segments, remote.segments);
-                            if (Array.isArray(remote.avatars)) this.avatars = this.mergeRecordsByUpdatedAt(this.avatars, remote.avatars);
-                            if (Array.isArray(remote.observations)) this.observations = this.mergeRecordsByUpdatedAt(this.observations, remote.observations);
-                            if (Array.isArray(remote.aiCommands)) this.aiCommands = this.mergeRecordsByUpdatedAt(this.aiCommands, remote.aiCommands);
-                            this.deletedMarketingRecords = this.mergeRecordsByUpdatedAt(this.deletedMarketingRecords || [], remote.deletedMarketingRecords || []);
-                            this.applyMarketingTombstones();
-
-                            const localEntries = [
-                                ['cp_platforms_v1', this.platforms], ['cp_formats_v1', this.formats], ['cp_posts_v1', this.posts],
-                                ['cp_mkt_product_v1', this.marketingProduct], ['cp_mkt_segments_v1', this.segments],
-                                ['cp_mkt_avatars_v1', this.avatars], ['cp_mkt_observations_v1', this.observations],
-                                ['cp_ai_commands_v1', this.aiCommands], ['cp_mkt_deleted_v1', this.deletedMarketingRecords]
-                            ];
-                            for (const [key, value] of localEntries) {
-                                if (!this.safeSetStorage(key, JSON.stringify(value))) throw new Error('Не удалось записать данные в браузер (' + key + '). Синхронизация остановлена.');
-                            }
-
-                            const patchRes = await fetch(`https://api.github.com/gists/${encodeURIComponent(this.gistId)}`, {
-                                method: 'PATCH', headers,
-                                body: JSON.stringify({ description: 'ContentPlannerData',
-                                    files: { 'content_plan.json': { content: JSON.stringify(payload(), null, 2) } } })
-                            });
-                            if (!patchRes.ok) throw new Error(await errorFor(patchRes));
-                            this.syncStatus = 'synced';
-                        } catch (error) {
-                            console.error('Gist sync error:', error);
-                            this.syncErrorMessage = error.message || String(error);
-                            this.syncStatus = 'error';
                         }
-                    })();
-                    } finally {
-                        this._isSyncing = false;
-                        if (this._syncPending) { this._syncPending = false; await this.syncWithGist(); }
+
+                        // 1. Always pull from Gist and smart merge
+                        if (this.gistId) {
+                            let getRes = await fetch(`https://api.github.com/gists/${this.gistId}?t=${Date.now()}`, { headers });
+                            if (getRes.ok) {
+                                let gistData = await getRes.json();
+                                if (gistData.files && gistData.files['content_plan.json']) {
+                                    try {
+                                        let remoteContent = JSON.parse(gistData.files['content_plan.json'].content);
+                                        if (remoteContent && Array.isArray(remoteContent.posts)) {
+                                            const map = new Map();
+                                            this.posts.forEach(p => map.set(p.id, p));
+                                            remoteContent.posts.forEach(rp => {
+                                                if (!map.has(rp.id)) {
+                                                    map.set(rp.id, rp);
+                                                } else {
+                                                    const lp = map.get(rp.id);
+                                                    const lTime = new Date(lp.updatedAt || lp.createdAt || 0).getTime();
+                                                    const rTime = new Date(rp.updatedAt || rp.createdAt || 0).getTime();
+                                                    if (rTime > lTime) {
+                                                        map.set(rp.id, rp);
+                                                    }
+                                                }
+                                            });
+                                            this.posts = Array.from(map.values()).sort((a,b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+
+                                            if (Array.isArray(remoteContent.platforms) && remoteContent.platforms.length > 0) {
+                                                this.platforms = remoteContent.platforms;
+                                            }
+                                            if (Array.isArray(remoteContent.formats) && remoteContent.formats.length > 0) {
+                                                this.formats = remoteContent.formats;
+                                            }
+
+                                            // Sync Marketing Data
+                                            if (remoteContent.marketingProduct) this.marketingProduct = remoteContent.marketingProduct;
+                                            if (Array.isArray(remoteContent.segments)) this.segments = remoteContent.segments;
+                                            if (Array.isArray(remoteContent.avatars)) this.avatars = remoteContent.avatars;
+                                            if (Array.isArray(remoteContent.observations)) this.observations = remoteContent.observations;
+
+                                            this.safeSetStorage('cp_platforms_v1', JSON.stringify(this.platforms));
+                                            this.safeSetStorage('cp_formats_v1', JSON.stringify(this.formats));
+                                            this.safeSetStorage('cp_posts_v1', JSON.stringify(this.posts));
+                                            this.safeSetStorage('cp_mkt_product_v1', JSON.stringify(this.marketingProduct));
+                                            this.safeSetStorage('cp_mkt_segments_v1', JSON.stringify(this.segments));
+                                            this.safeSetStorage('cp_mkt_avatars_v1', JSON.stringify(this.avatars));
+                                            this.safeSetStorage('cp_mkt_observations_v1', JSON.stringify(this.observations));
+                                        }
+                                    } catch(parseErr) {
+                                        console.error('Error parsing remote gist content', parseErr);
+                                    }
+                                }
+                            }
+                        }
+
+                        // 2. PUSH merged state to Gist
+                        const payload = {
+                            platforms: this.platforms,
+                            formats: this.formats,
+                            posts: this.posts,
+                            marketingProduct: this.marketingProduct,
+                            segments: this.segments,
+                            avatars: this.avatars,
+                            observations: this.observations,
+                            updatedAt: new Date().toISOString()
+                        };
+
+                        if (this.gistId) {
+                            let res = await fetch(`https://api.github.com/gists/${this.gistId}`, {
+                                method: 'PATCH',
+                                headers: {
+                                    ...headers,
+                                    'Content-Type': 'application/json'
+                                },
+                                body: JSON.stringify({
+                                    description: 'ContentPlannerData',
+                                    files: {
+                                        'content_plan.json': {
+                                            content: JSON.stringify(payload, null, 2)
+                                        }
+                                    }
+                                })
+                            });
+                            if (res.ok) {
+                                this.syncStatus = 'synced';
+                            } else {
+                                this.syncStatus = 'error';
+                            }
+                        } else {
+                            let res = await fetch('https://api.github.com/gists', {
+                                method: 'POST',
+                                headers: {
+                                    ...headers,
+                                    'Content-Type': 'application/json'
+                                },
+                                body: JSON.stringify({
+                                    description: 'ContentPlannerData',
+                                    public: false,
+                                    files: {
+                                        'content_plan.json': {
+                                            content: JSON.stringify(payload, null, 2)
+                                        }
+                                    }
+                                })
+                            });
+                            if (res.ok) {
+                                let data = await res.json();
+                                this.gistId = data.id;
+                                this.safeSetStorage('cp_gist_id', this.gistId);
+                                this.syncStatus = 'synced';
+                            } else {
+                                this.syncStatus = 'error';
+                            }
+                        }
+                    } catch (e) {
+                        console.error('Gist sync error:', e);
+                        this.syncStatus = 'error';
                     }
                 },
 
@@ -3361,13 +3357,7 @@ ${structure}
                     const data = {
                         platforms: this.platforms,
                         formats: this.formats,
-                        posts: this.posts,
-                        marketingProduct: this.marketingProduct,
-                        segments: this.segments,
-                        avatars: this.avatars,
-                        observations: this.observations,
-                        aiCommands: this.aiCommands,
-                        deletedMarketingRecords: this.deletedMarketingRecords || []
+                        posts: this.posts
                     };
                     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
                     const url = URL.createObjectURL(blob);
