@@ -384,7 +384,7 @@
                                                         </button>
                                                         <button @click="setPostStatus(post, 'scheduled'); openStatusDropdown = false" class="w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-pink-400 hover:bg-[#21262d] flex items-center space-x-2">
                                                             <span class="w-2 h-2 rounded-full bg-pink-500"></span>
-                                                            <span>Отложено</span>
+                                                            <span>Запланировано</span>
                                                         </button>
                                                         <button @click="setPostStatus(post, 'results_pending'); openStatusDropdown = false" class="w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-amber-400 hover:bg-[#21262d] flex items-center space-x-2">
                                                             <span class="w-2 h-2 rounded-full bg-amber-400"></span>
@@ -471,36 +471,46 @@
                 <!-- TAB 2: CALENDAR / SCHEDULE -->
                 <template x-if="platformTab === 'calendar'">
                     <div class="space-y-4">
-                        <div class="p-4 rounded-2xl bg-[#161b22] border border-[#30363d] space-y-3">
-                            <div class="flex items-center justify-between">
-                                <h3 class="text-sm font-bold text-white">Контент-календарь на неделю</h3>
+                        <div class="space-y-3">
+                            <div class="flex items-center justify-between px-1">
+                                <h3 class="text-sm font-bold text-white capitalize" x-text="currentMonthLabel"></h3>
                                 <div class="flex items-center space-x-1 text-xs text-zinc-400">
-                                    <button @click="shiftWeek(-1)" class="p-1 rounded bg-[#21262d] hover:text-white"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
-                                    <span class="font-bold text-white px-2" x-text="currentWeekLabel"></span>
-                                    <button @click="shiftWeek(1)" class="p-1 rounded bg-[#21262d] hover:text-white"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+                                    <button @click="shiftMonth(-1)" class="p-1.5 rounded-xl bg-[#21262d] hover:text-white transition"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+                                    <button @click="monthOffset = 0" class="px-2.5 py-1 rounded-xl bg-[#21262d] hover:text-white text-[11px] font-bold transition">Сегодня</button>
+                                    <button @click="shiftMonth(1)" class="p-1.5 rounded-xl bg-[#21262d] hover:text-white transition"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
                                 </div>
                             </div>
 
-                            <div class="grid grid-cols-1 sm:grid-cols-7 gap-2">
-                                <template x-for="day in currentWeekDays" :key="day.dateStr">
-                                    <div class="p-3 rounded-xl bg-[#0d1117] border border-[#30363d] space-y-2 min-h-[120px] flex flex-col justify-between">
-                                        <div>
-                                            <div class="flex items-center justify-between">
-                                                <span class="text-[10px] font-bold uppercase text-zinc-400" x-text="day.dayName"></span>
-                                                <span class="text-xs font-extrabold text-white" :class="day.isToday ? 'text-emerald-400' : ''" x-text="day.dayNum"></span>
-                                            </div>
-                                            <div class="mt-2 space-y-1.5">
-                                                <template x-for="post in getPostsForDate(day.dateStr)" :key="post.id">
-                                                    <div @click="editPost(post)" class="p-2 rounded-lg bg-[#21262d] hover:bg-[#30363d] border border-[#30363d] cursor-pointer space-y-1">
-                                                        <div class="text-[10px] text-cyan-400 font-bold truncate" x-text="getFormatName(post.formatId)"></div>
-                                                        <div class="text-xs font-semibold text-white truncate" x-text="post.title || 'Пост'"></div>
-                                                    </div>
-                                                </template>
-                                            </div>
+                            <!-- Weekday Headers placed at the top -->
+                            <div class="grid grid-cols-7 gap-1 text-center">
+                                <template x-for="dw in ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']" :key="dw">
+                                    <div class="text-[11px] font-bold text-zinc-500 uppercase tracking-wider py-1" x-text="dw"></div>
+                                </template>
+                            </div>
+
+                            <!-- Calendar Days Grid -->
+                            <div class="grid grid-cols-7 gap-1">
+                                <template x-for="day in currentMonthDays" :key="day.dateStr">
+                                    <div @click="openSelectPostForDate(day.dateStr)" 
+                                         class="p-1 sm:p-2 rounded-xl min-h-[56px] sm:min-h-[85px] flex flex-col justify-start transition cursor-pointer select-none hover:bg-[#161b22]/70 group relative"
+                                         :class="day.isToday ? 'bg-emerald-500/10' : (day.isCurrentMonth ? '' : 'opacity-25')">
+                                        <!-- Only Date Number -->
+                                        <div class="flex items-center justify-between">
+                                            <span class="text-xs sm:text-sm font-bold w-6 h-6 flex items-center justify-center rounded-full" 
+                                                  :class="day.isToday ? 'bg-emerald-500 text-black font-extrabold' : (day.isCurrentMonth ? 'text-zinc-200' : 'text-zinc-500')" 
+                                                  x-text="day.dayNum"></span>
                                         </div>
-                                        <button @click="createPostForDate(day.dateStr)" class="w-full py-1 rounded bg-[#21262d] hover:bg-[#30363d] text-[10px] font-bold text-zinc-400 hover:text-white transition text-center">
-                                            + План
-                                        </button>
+
+                                        <!-- Scheduled posts for this day -->
+                                        <div class="mt-1 space-y-1 w-full">
+                                            <template x-for="post in getPostsForDate(day.dateStr)" :key="post.id">
+                                                <div @click.stop="editPost(post)" 
+                                                     class="p-1 sm:p-1.5 rounded-lg bg-[#21262d] hover:bg-[#30363d] border border-[#30363d] cursor-pointer space-y-0.5 shadow-sm transition">
+                                                    <div class="text-[8px] sm:text-[10px] text-cyan-400 font-bold truncate" x-text="getFormatName(post.formatId)"></div>
+                                                    <div class="text-[9px] sm:text-xs font-semibold text-white truncate" x-text="post.title || 'Пост'"></div>
+                                                </div>
+                                            </template>
+                                        </div>
                                     </div>
                                 </template>
                             </div>
@@ -592,6 +602,59 @@
             </button>
         </div>
     </template>
+
+
+    <!-- ================= MODAL: SELECT POST FOR DATE ================= -->
+    <div x-show="openSelectPostModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" x-cloak>
+        <div @click.away="openSelectPostModal = false" class="w-full max-w-md bg-[#161b22] border border-[#30363d] rounded-3xl p-5 space-y-4 max-h-[85vh] flex flex-col shadow-2xl modal-enter">
+            <div class="flex items-center justify-between pb-2 border-b border-[#30363d]">
+                <div class="flex items-center space-x-2">
+                    <i data-lucide="calendar" class="w-5 h-5 text-amber-400"></i>
+                    <h3 class="text-base font-bold text-white">Запланировать пост</h3>
+                </div>
+                <button @click="openSelectPostModal = false" class="p-1.5 rounded-xl bg-[#21262d] text-zinc-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+
+            <div class="flex items-center justify-between text-xs text-zinc-400">
+                <span>Дата публикации:</span>
+                <span class="text-white font-bold text-sm" x-text="targetDateForSelection"></span>
+            </div>
+
+            <!-- Create new post directly for this date -->
+            <button @click="createPostForDate(targetDateForSelection); openSelectPostModal = false" 
+                    class="w-full py-2.5 px-3 rounded-2xl bg-[#21262d] hover:bg-[#30363d] text-white text-xs font-bold transition flex items-center justify-center space-x-2 border border-[#30363d] active:scale-[0.98]">
+                <i data-lucide="plus" class="w-4 h-4 text-emerald-400"></i>
+                <span>+ Создать новый пост на эту дату</span>
+            </button>
+
+            <div class="border-t border-[#30363d] pt-1">
+                <span class="text-[11px] font-bold text-zinc-400 uppercase tracking-wider">Или выбрать из готовых идей:</span>
+            </div>
+
+            <div class="overflow-y-auto space-y-2 flex-1 pr-1">
+                <template x-if="platformIdeas.length === 0">
+                    <div class="text-center py-8 text-xs text-zinc-500">
+                        У вас пока нет сохраненных идей для этой платформы.
+                    </div>
+                </template>
+                <template x-for="post in platformIdeas" :key="post.id">
+                    <div @click="selectPostForDate(post)" class="p-3 rounded-2xl bg-[#0d1117] hover:bg-[#21262d] border border-[#30363d] cursor-pointer space-y-1.5 transition group">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center space-x-1.5">
+                                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-transparent text-cyan-400 border border-[#30363d]" x-text="getFormatName(post.formatId)"></span>
+                                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold border" :class="getStatusBadgeClass(post.status)" x-text="getStatusLabel(post.status)"></span>
+                            </div>
+                            <span class="text-[10px] text-zinc-500" x-text="formatTelegramDate(post.createdAt)"></span>
+                        </div>
+                        <div class="text-xs sm:text-sm font-bold text-white group-hover:text-amber-400 transition" x-text="post.title || 'Без названия'"></div>
+                        <div x-show="post.scheduledDate" class="text-[10px] text-zinc-500">
+                            Текущая дата: <span class="text-zinc-400 font-medium" x-text="post.scheduledDate"></span>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </div>
+    </div>
 
 
     <!-- ================= MODAL: FORMATS MANAGER & CREATOR ================= -->
@@ -1800,6 +1863,9 @@
 
                 // Calendar week view
                 weekOffset: 0,
+                monthOffset: 0,
+                openSelectPostModal: false,
+                targetDateForSelection: '',
                 currentDate: new Date(),
                 platformOffsets: {}, // Смещение для каждой площадки
 
@@ -1936,7 +2002,7 @@
                 getStatusLabel(status) {
                     if (status === 'published') return 'Опубликовано';
                     if (status === 'results_pending') return 'Ждем результаты';
-                    if (status === 'scheduled') return 'Отложено';
+                    if (status === 'scheduled') return 'Запланировано';
                     if (status === 'script_ready') return 'Сценарий готов';
                     return 'Идея';
                 },
@@ -1962,7 +2028,9 @@
                     this.posts.forEach(post => {
                         if (!post.scheduledDate) return;
                         
-                        const postDateTime = new Date(post.scheduledDate + 'T' + (post.scheduledTime || '00:00'));
+                        // Если время не указано, считаем конец дня (23:59), чтобы запланированный на сегодня пост не публиковался преждевременно
+                        const timePart = post.scheduledTime || '23:59';
+                        const postDateTime = new Date(post.scheduledDate + 'T' + timePart);
                         
                         // Если пост запланирован и время наступило -> Опубликовано (Зеленый)
                         if ((post.status === 'scheduled' || post.status === 'script_ready') && now >= postDateTime) {
@@ -2973,16 +3041,76 @@ ${structure}
                         title: 'Пост на ' + dateStr,
                         blocks: {},
                         scheduledDate: dateStr,
-                        status: 'published',
+                        status: 'scheduled',
                         results: { views: '', likes: '', leads: '' },
                         createdAt: new Date().toISOString()
                     };
                     this.posts.unshift(newP);
                     this.saveData();
+                    this.editPost(newP);
                 },
 
                 shiftWeek(dir) {
                     this.weekOffset += dir;
+                },
+
+                shiftMonth(dir) {
+                    this.monthOffset += dir;
+                    this.$nextTick(() => { if (window.lucide) lucide.createIcons(); });
+                },
+
+                get currentMonthLabel() {
+                    let d = new Date();
+                    d.setDate(1);
+                    d.setMonth(d.getMonth() + this.monthOffset);
+                    const options = { month: 'long', year: 'numeric' };
+                    return d.toLocaleDateString('ru-RU', options).replace(/ г\.$/, '');
+                },
+
+                get currentMonthDays() {
+                    let d = new Date();
+                    d.setDate(1);
+                    d.setMonth(d.getMonth() + this.monthOffset);
+                    
+                    const year = d.getFullYear();
+                    const month = d.getMonth();
+                    
+                    let firstDay = new Date(year, month, 1);
+                    let dayOfWeek = firstDay.getDay(); 
+                    // Monday-based
+                    let diff = (dayOfWeek === 0 ? -6 : 1) - dayOfWeek;
+                    let start = new Date(year, month, 1 + diff);
+                    
+                    let days = [];
+                    const todayStr = new Date().toISOString().split('T')[0];
+                    const dayNames = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+
+                    for (let i = 0; i < 42; i++) {
+                        let current = new Date(start);
+                        current.setDate(start.getDate() + i);
+                        let dateStr = current.toISOString().split('T')[0];
+                        days.push({
+                            dayName: dayNames[current.getDay() === 0 ? 6 : current.getDay() - 1],
+                            dayNum: current.getDate(),
+                            dateStr: dateStr,
+                            isToday: dateStr === todayStr,
+                            isCurrentMonth: current.getMonth() === month
+                        });
+                    }
+                    return days;
+                },
+
+                openSelectPostForDate(dateStr) {
+                    this.targetDateForSelection = dateStr;
+                    this.openSelectPostModal = true;
+                    this.$nextTick(() => { if (window.lucide) lucide.createIcons(); });
+                },
+
+                selectPostForDate(post) {
+                    post.scheduledDate = this.targetDateForSelection;
+                    post.status = 'scheduled';
+                    this.openSelectPostModal = false;
+                    this.saveData();
                 },
 
                 get currentWeekLabel() {
