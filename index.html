@@ -92,7 +92,7 @@
                  padding-bottom: env(safe-area-inset-bottom, 0px);
                  mask-image: linear-gradient(to bottom, transparent 0px, black 30px, black calc(100% - 30px), transparent 100%);
                  -webkit-mask-image: linear-gradient(to bottom, transparent 0px, black 30px, black calc(100% - 30px), transparent 100%);">
-        <div class="max-w-md mx-auto px-4 space-y-5 pb-28">
+        <div class="max-w-md mx-auto space-y-5 pb-28" :class="platformTab === 'calendar' ? 'px-1' : 'px-4'">
 
         <!-- ================= SCREEN 1: PLATFORMS ================= -->
         <template x-if="currentScreen === 'platforms'">
@@ -3082,13 +3082,14 @@ ${structure}
                     let start = new Date(year, month, 1 + diff);
                     
                     let days = [];
-                    const todayStr = new Date().toISOString().split('T')[0];
+                    const now = new Date();
+                    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
                     const dayNames = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
                     for (let i = 0; i < 42; i++) {
                         let current = new Date(start);
                         current.setDate(start.getDate() + i);
-                        let dateStr = current.toISOString().split('T')[0];
+                        let dateStr = `${current.getFullYear()}-${String(current.getMonth() + 1).padStart(2, '0')}-${String(current.getDate()).padStart(2, '0')}`;
                         days.push({
                             dayName: dayNames[current.getDay() === 0 ? 6 : current.getDay() - 1],
                             dayNum: current.getDate(),
@@ -3123,13 +3124,14 @@ ${structure}
                 get currentWeekDays() {
                     const start = this.getStartOfWeek(this.weekOffset);
                     let days = [];
-                    const todayStr = new Date().toISOString().split('T')[0];
+                    const now = new Date();
+                    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
                     const dayNames = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
                     for (let i = 0; i < 7; i++) {
                         let d = new Date(start);
                         d.setDate(d.getDate() + i);
-                        let dateStr = d.toISOString().split('T')[0];
+                        let dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
                         days.push({
                             dayName: dayNames[i],
                             dayNum: d.getDate(),
