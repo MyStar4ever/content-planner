@@ -66,7 +66,10 @@
                 </button>
             </template>
         </div>
-        <div class="flex items-center space-x-2">
+        <div class="flex items-center space-x-2.5">
+            <!-- Sync Status Indicator Dot -->
+            <div class="w-2.5 h-2.5 rounded-full shadow-lg transition-all" :class="syncStatusClass" :title="syncStatusText"></div>
+
             <template x-if="currentScreen === 'platforms'">
                 <div class="flex items-center space-x-2">
                     <button @click="currentScreen = 'marketing'" class="text-zinc-300 bg-[#161b22]/80 hover:bg-[#21262d] border border-[#30363d] transition px-3 py-2 rounded-full shadow-lg active:scale-95 flex items-center space-x-1.5" title="База данных маркетинга">
@@ -88,11 +91,10 @@
 
     <!-- Main ContentArea (Scrollable with Blur Mask) -->
     <main class="fixed inset-0 overflow-y-auto -webkit-overflow-scrolling-touch"
-          style="padding-top: calc(env(safe-area-inset-top, 0px) + 48px);
-                 padding-bottom: env(safe-area-inset-bottom, 0px);
-                 mask-image: linear-gradient(to bottom, transparent 0px, black 30px, black calc(100% - 30px), transparent 100%);
-                 -webkit-mask-image: linear-gradient(to bottom, transparent 0px, black 30px, black calc(100% - 30px), transparent 100%);">
-        <div class="max-w-md mx-auto space-y-5 pb-28" :class="platformTab === 'calendar' ? 'px-1' : 'px-4'">
+          :style="currentScreen === 'platform_detail' 
+              ? 'padding-top: calc(env(safe-area-inset-top, 0px) + 8px); padding-bottom: env(safe-area-inset-bottom, 0px); mask-image: linear-gradient(to bottom, black 0px, black calc(100% - 30px), transparent 100%); -webkit-mask-image: linear-gradient(to bottom, black 0px, black calc(100% - 30px), transparent 100%);' 
+              : 'padding-top: calc(env(safe-area-inset-top, 0px) + 48px); padding-bottom: env(safe-area-inset-bottom, 0px); mask-image: linear-gradient(to bottom, black 0px, black calc(100% - 30px), transparent 100%); -webkit-mask-image: linear-gradient(to bottom, black 0px, black calc(100% - 30px), transparent 100%);'">
+        <div class="max-w-md mx-auto space-y-3 pb-28" :class="platformTab === 'calendar' ? 'px-1' : 'px-4'">
 
         <!-- ================= SCREEN 1: PLATFORMS ================= -->
         <template x-if="currentScreen === 'platforms'">
@@ -2059,6 +2061,7 @@
                 githubToken: '',
                 gistId: '',
                 syncStatus: 'local', // local | syncing | synced | error
+                syncErrorMessage: '',
                 aiKeys: [],
                 activeAiKeyId: '',
                 isGeneratingAI: false,
@@ -2138,7 +2141,7 @@
                     switch(this.syncStatus) {
                         case 'synced': return 'Синхронизировано с GitHub Gist';
                         case 'syncing': return 'Синхронизация с GitHub...';
-                        case 'error': return 'Ошибка синхронизации Gist';
+                        case 'error': return this.syncErrorMessage || 'Ошибка синхронизации Gist';
                         default: return 'Работа в локальном режиме';
                     }
                 },
@@ -2155,7 +2158,41 @@
                     if (savedPlatforms) { try { this.platforms = JSON.parse(savedPlatforms); } catch(e){} }
 
                     const savedFormats = this.safeGetStorage('cp_formats_v1');
-                    if (savedFormats) { try { this.formats = JSON.parse(savedFormats); } catch(e){} }
+                    if (savedFormats) { 
+                        try { 
+                            const parsed = JSON.parse(savedFormats);
+                            if (Array.isArray(parsed) && parsed.length > 0) {
+                                this.formats = parsed;
+                            }
+                        } catch(e){} 
+                    }
+                    if (!Array.isArray(this.formats) || this.formats.length === 0) {
+                        this.formats = [
+                            {
+                                id: 'reels_classic',
+                                name: 'Reels / Shorts (Хук + Мясо + CTA)',
+                                color: '#ef4444',
+                                blocks: [
+                                    { key: 'hook', label: 'Хук (0-3 сек)', placeholder: 'Захватывающее внимание первое предложение...' },
+                                    { key: 'promise', label: 'Обещание / Проблема', placeholder: 'Какую боль решаем или что докажем...' },
+                                    { key: 'meat', label: 'Суть / Решение', placeholder: 'Основной полезный контент...' },
+                                    { key: 'cta', label: 'Призыв к действию (CTA)', placeholder: 'Подпишись, напиши слово в коммент...' }
+                                ]
+                            },
+                            {
+                                id: 'expert_post',
+                                name: 'Экспертный пост / Лонгрид',
+                                color: '#10b981',
+                                blocks: [
+                                    { key: 'title_block', label: 'Заголовок', placeholder: 'Интригующий заголовок...' },
+                                    { key: 'situation', label: 'Ситуация / Кейс', placeholder: 'С чем столкнулся клиент или я...' },
+                                    { key: 'analysis', label: 'Разбор / Ошибка', placeholder: 'Почему так происходит...' },
+                                    { key: 'conclusion', label: 'Вывод и Инсайт', placeholder: 'Главная мысль...' },
+                                    { key: 'cta', label: 'Дискуссия / CTA', placeholder: 'А как у вас?' }
+                                ]
+                            }
+                        ];
+                    }
 
                     const savedPosts = this.safeGetStorage('cp_posts_v1');
                     if (savedPosts) { try { this.posts = JSON.parse(savedPosts); } catch(e){} }
@@ -2211,23 +2248,23 @@
 
                 saveData() {
                     try {
-                        this.safeSetStorage('cp_platforms_v1', JSON.stringify(this.platforms));
-                        this.safeSetStorage('cp_formats_v1', JSON.stringify(this.formats));
-                        this.safeSetStorage('cp_posts_v1', JSON.stringify(this.posts));
-                        this.safeSetStorage('cp_ai_keys_v1', JSON.stringify(this.aiKeys));
-                        this.safeSetStorage('cp_active_ai_key_id', this.activeAiKeyId);
+                        localStorage.setItem('cp_platforms_v1', JSON.stringify(this.platforms));
+                        localStorage.setItem('cp_formats_v1', JSON.stringify(this.formats));
+                        localStorage.setItem('cp_posts_v1', JSON.stringify(this.posts));
+                        localStorage.setItem('cp_ai_keys_v1', JSON.stringify(this.aiKeys));
+                        localStorage.setItem('cp_active_ai_key_id', this.activeAiKeyId);
                         
-                        this.safeSetStorage('cp_mkt_product_v1', JSON.stringify(this.marketingProduct));
-                        this.safeSetStorage('cp_mkt_segments_v1', JSON.stringify(this.segments));
-                        this.safeSetStorage('cp_mkt_avatars_v1', JSON.stringify(this.avatars));
-                        this.safeSetStorage('cp_mkt_observations_v1', JSON.stringify(this.observations));
-                        this.safeSetStorage('cp_ai_commands_v1', JSON.stringify(this.aiCommands));
+                        localStorage.setItem('cp_mkt_product_v1', JSON.stringify(this.marketingProduct));
+                        localStorage.setItem('cp_mkt_segments_v1', JSON.stringify(this.segments));
+                        localStorage.setItem('cp_mkt_avatars_v1', JSON.stringify(this.avatars));
+                        localStorage.setItem('cp_mkt_observations_v1', JSON.stringify(this.observations));
+                        localStorage.setItem('cp_ai_commands_v1', JSON.stringify(this.aiCommands));
                     } catch (e) {
                         console.error('Storage quota exceeded:', e);
                         alert('Внимание: память браузера (localStorage) переполнена изображениями! Удалите старые посты.');
                     }
 
-                    if (this.githubToken && this.gistId) {
+                    if (this.githubToken) {
                         this.debouncedSyncGist();
                     }
                 },
@@ -2374,6 +2411,7 @@
                         const fmt = this.formats.find(f => f.id === this.editingFormatId);
                         if (fmt) {
                             fmt.name = this.newFormatName.trim();
+                            fmt.updatedAt = new Date().toISOString();
                             fmt.blocks = this.newFormatBlocks.map((b, i) => ({
                                 key: b.key || ('block_' + i + '_' + Date.now()),
                                 label: b.label || ('Блок ' + (i+1)),
@@ -2384,6 +2422,7 @@
                     } else {
                         const fmt = {
                             id: 'fmt_' + Date.now(),
+                            updatedAt: new Date().toISOString(),
                             name: this.newFormatName.trim(),
                             color: '#' + Math.floor(Math.random()*16777215).toString(16),
                             blocks: this.newFormatBlocks.map((b, i) => ({
@@ -3397,75 +3436,85 @@ ${structure}
                 async syncWithGist() {
                     if (!this.githubToken) return;
                     this.syncStatus = 'syncing';
+                    this.syncErrorMessage = '';
                     try {
-                        const headers = { 'Authorization': `token ${this.githubToken.trim()}` };
+                        const headers = {
+                            'Authorization': `token ${this.githubToken.trim()}`,
+                            'Accept': 'application/vnd.github+json'
+                        };
+                        const readError = async (res) => {
+                            let message = `GitHub API: ${res.status} ${res.statusText}`;
+                            try {
+                                const data = await res.json();
+                                if (data && data.message) message += ` — ${data.message}`;
+                            } catch (_) {}
+                            return message;
+                        };
 
+                        // If no Gist ID is saved, search all available pages before creating a new one.
                         if (!this.gistId) {
-                            let res = await fetch('https://api.github.com/gists', { headers });
-                            if (res.ok) {
-                                let gists = await res.json();
-                                let existing = gists.find(g => g.description === 'ContentPlannerData');
-                                if (existing) {
-                                    this.gistId = existing.id;
-                                    this.safeSetStorage('cp_gist_id', this.gistId);
-                                }
+                            let existing = null;
+                            for (let page = 1; page <= 10; page++) {
+                                const listRes = await fetch(`https://api.github.com/gists?per_page=100&page=${page}`, { headers });
+                                if (!listRes.ok) throw new Error(await readError(listRes));
+                                const gists = await listRes.json();
+                                existing = gists.find(g => g.description === 'ContentPlannerData' && g.files && g.files['content_plan.json']);
+                                if (existing || gists.length < 100) break;
+                            }
+                            if (existing) {
+                                this.gistId = existing.id;
+                                this.safeSetStorage('cp_gist_id', this.gistId);
                             }
                         }
 
-                        // 1. Always pull from Gist and smart merge
+                        const mergeById = (localItems, remoteItems) => {
+                            const map = new Map();
+                            const keyFor = item => item && item.id != null ? String(item.id) : JSON.stringify(item);
+                            (Array.isArray(localItems) ? localItems : []).forEach(item => map.set(keyFor(item), item));
+                            (Array.isArray(remoteItems) ? remoteItems : []).forEach(remote => {
+                                const key = keyFor(remote);
+                                if (!map.has(key)) {
+                                    map.set(key, remote);
+                                    return;
+                                }
+                                const local = map.get(key);
+                                const localTime = new Date(local.updatedAt || local.createdAt || 0).getTime() || 0;
+                                const remoteTime = new Date(remote.updatedAt || remote.createdAt || 0).getTime() || 0;
+                                if (remoteTime > localTime) map.set(key, remote);
+                            });
+                            return Array.from(map.values());
+                        };
+
+                        // Pull first. Never push local data if the remote read failed or is malformed.
+                        let remoteContent = null;
                         if (this.gistId) {
-                            let getRes = await fetch(`https://api.github.com/gists/${this.gistId}?t=${Date.now()}`, { headers });
-                            if (getRes.ok) {
-                                let gistData = await getRes.json();
-                                if (gistData.files && gistData.files['content_plan.json']) {
-                                    try {
-                                        let remoteContent = JSON.parse(gistData.files['content_plan.json'].content);
-                                        if (remoteContent && Array.isArray(remoteContent.posts)) {
-                                            const map = new Map();
-                                            this.posts.forEach(p => map.set(p.id, p));
-                                            remoteContent.posts.forEach(rp => {
-                                                if (!map.has(rp.id)) {
-                                                    map.set(rp.id, rp);
-                                                } else {
-                                                    const lp = map.get(rp.id);
-                                                    const lTime = new Date(lp.updatedAt || lp.createdAt || 0).getTime();
-                                                    const rTime = new Date(rp.updatedAt || rp.createdAt || 0).getTime();
-                                                    if (rTime > lTime) {
-                                                        map.set(rp.id, rp);
-                                                    }
-                                                }
-                                            });
-                                            this.posts = Array.from(map.values()).sort((a,b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+                            const getRes = await fetch(`https://api.github.com/gists/${this.gistId}?t=${Date.now()}`, { headers });
+                            if (!getRes.ok) throw new Error(await readError(getRes));
+                            const gistData = await getRes.json();
+                            const file = gistData.files && gistData.files['content_plan.json'];
+                            if (!file || typeof file.content !== 'string') throw new Error('В Gist не найден файл content_plan.json. Данные не перезаписаны.');
+                            try {
+                                remoteContent = JSON.parse(file.content);
+                            } catch (_) {
+                                throw new Error('Файл content_plan.json в Gist повреждён или содержит некорректный JSON. Локальные данные не отправлены.');
+                            }
+                            if (!remoteContent || typeof remoteContent !== 'object') throw new Error('Не удалось прочитать данные из Gist. Локальные данные не отправлены.');
 
-                                            if (Array.isArray(remoteContent.platforms) && remoteContent.platforms.length > 0) {
-                                                this.platforms = remoteContent.platforms;
-                                            }
-                                            if (Array.isArray(remoteContent.formats) && remoteContent.formats.length > 0) {
-                                                this.formats = remoteContent.formats;
-                                            }
+                            this.posts = mergeById(this.posts, remoteContent.posts)
+                                .sort((a,b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+                            this.platforms = mergeById(this.platforms, remoteContent.platforms);
+                            this.formats = mergeById(this.formats, remoteContent.formats);
+                            this.segments = mergeById(this.segments, remoteContent.segments);
+                            this.avatars = mergeById(this.avatars, remoteContent.avatars);
+                            this.observations = mergeById(this.observations, remoteContent.observations);
 
-                                            // Sync Marketing Data
-                                            if (remoteContent.marketingProduct) this.marketingProduct = remoteContent.marketingProduct;
-                                            if (Array.isArray(remoteContent.segments)) this.segments = remoteContent.segments;
-                                            if (Array.isArray(remoteContent.avatars)) this.avatars = remoteContent.avatars;
-                                            if (Array.isArray(remoteContent.observations)) this.observations = remoteContent.observations;
-
-                                            this.safeSetStorage('cp_platforms_v1', JSON.stringify(this.platforms));
-                                            this.safeSetStorage('cp_formats_v1', JSON.stringify(this.formats));
-                                            this.safeSetStorage('cp_posts_v1', JSON.stringify(this.posts));
-                                            this.safeSetStorage('cp_mkt_product_v1', JSON.stringify(this.marketingProduct));
-                                            this.safeSetStorage('cp_mkt_segments_v1', JSON.stringify(this.segments));
-                                            this.safeSetStorage('cp_mkt_avatars_v1', JSON.stringify(this.avatars));
-                                            this.safeSetStorage('cp_mkt_observations_v1', JSON.stringify(this.observations));
-                                        }
-                                    } catch(parseErr) {
-                                        console.error('Error parsing remote gist content', parseErr);
-                                    }
-                                }
+                            if (remoteContent.marketingProduct && typeof remoteContent.marketingProduct === 'object') {
+                                const localTime = new Date(this.marketingProduct?.updatedAt || 0).getTime() || 0;
+                                const remoteTime = new Date(remoteContent.marketingProduct.updatedAt || 0).getTime() || 0;
+                                if (!this.marketingProduct || remoteTime > localTime) this.marketingProduct = remoteContent.marketingProduct;
                             }
                         }
 
-                        // 2. PUSH merged state to Gist
                         const payload = {
                             platforms: this.platforms,
                             formats: this.formats,
@@ -3478,54 +3527,43 @@ ${structure}
                         };
 
                         if (this.gistId) {
-                            let res = await fetch(`https://api.github.com/gists/${this.gistId}`, {
+                            const patchRes = await fetch(`https://api.github.com/gists/${this.gistId}`, {
                                 method: 'PATCH',
-                                headers: {
-                                    ...headers,
-                                    'Content-Type': 'application/json'
-                                },
+                                headers: { ...headers, 'Content-Type': 'application/json' },
                                 body: JSON.stringify({
                                     description: 'ContentPlannerData',
-                                    files: {
-                                        'content_plan.json': {
-                                            content: JSON.stringify(payload, null, 2)
-                                        }
-                                    }
+                                    files: { 'content_plan.json': { content: JSON.stringify(payload, null, 2) } }
                                 })
                             });
-                            if (res.ok) {
-                                this.syncStatus = 'synced';
-                            } else {
-                                this.syncStatus = 'error';
-                            }
+                            if (!patchRes.ok) throw new Error(await readError(patchRes));
                         } else {
-                            let res = await fetch('https://api.github.com/gists', {
+                            const createRes = await fetch('https://api.github.com/gists', {
                                 method: 'POST',
-                                headers: {
-                                    ...headers,
-                                    'Content-Type': 'application/json'
-                                },
+                                headers: { ...headers, 'Content-Type': 'application/json' },
                                 body: JSON.stringify({
                                     description: 'ContentPlannerData',
                                     public: false,
-                                    files: {
-                                        'content_plan.json': {
-                                            content: JSON.stringify(payload, null, 2)
-                                        }
-                                    }
+                                    files: { 'content_plan.json': { content: JSON.stringify(payload, null, 2) } }
                                 })
                             });
-                            if (res.ok) {
-                                let data = await res.json();
-                                this.gistId = data.id;
-                                this.safeSetStorage('cp_gist_id', this.gistId);
-                                this.syncStatus = 'synced';
-                            } else {
-                                this.syncStatus = 'error';
-                            }
+                            if (!createRes.ok) throw new Error(await readError(createRes));
+                            const created = await createRes.json();
+                            this.gistId = created.id;
+                            this.safeSetStorage('cp_gist_id', this.gistId);
                         }
+
+                        // Persist merged state only after the remote operation succeeds.
+                        localStorage.setItem('cp_platforms_v1', JSON.stringify(this.platforms));
+                        localStorage.setItem('cp_formats_v1', JSON.stringify(this.formats));
+                        localStorage.setItem('cp_posts_v1', JSON.stringify(this.posts));
+                        localStorage.setItem('cp_mkt_product_v1', JSON.stringify(this.marketingProduct));
+                        localStorage.setItem('cp_mkt_segments_v1', JSON.stringify(this.segments));
+                        localStorage.setItem('cp_mkt_avatars_v1', JSON.stringify(this.avatars));
+                        localStorage.setItem('cp_mkt_observations_v1', JSON.stringify(this.observations));
+                        this.syncStatus = 'synced';
                     } catch (e) {
                         console.error('Gist sync error:', e);
+                        this.syncErrorMessage = e.message || 'Неизвестная ошибка синхронизации';
                         this.syncStatus = 'error';
                     }
                 },
