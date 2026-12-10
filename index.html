@@ -43,6 +43,8 @@
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
     <style>
+        html, body { width: 100%; min-height: 100%; margin: 0; background: #000; overflow-x: hidden; }
+        body { min-height: 100dvh; }
         textarea {
             field-sizing: content;
             resize: none;
@@ -72,10 +74,10 @@
         /* Mobile format editor fills the screen edge-to-edge without black bands. */
         @media (max-width: 767px) {
             .format-manager-fullscreen {
-                padding-top: max(14px, env(safe-area-inset-top));
-                padding-bottom: max(14px, env(safe-area-inset-bottom));
-                padding-left: max(14px, env(safe-area-inset-left));
-                padding-right: max(14px, env(safe-area-inset-right));
+                padding-top: 12px;
+                padding-bottom: 12px;
+                padding-left: 14px;
+                padding-right: 14px;
                 overscroll-behavior: contain;
             }
         }
@@ -98,7 +100,7 @@
 <body class="h-screen overflow-hidden bg-black text-white font-sans antialiased" x-data="contentPlannerApp()" x-init="initApp()">
 
     <!-- Header (Transparent & Floating) -->
-    <header class="fixed top-0 left-0 right-0 z-40 bg-transparent px-4 flex items-center justify-between" style="padding-top: env(safe-area-inset-top, 0px); height: calc(env(safe-area-inset-top, 0px) + 48px);">
+    <header class="fixed top-0 left-0 right-0 z-40 bg-transparent px-4 flex items-center justify-between" style="height: 48px;">
         <div class="flex items-center space-x-2">
             <template x-if="currentScreen !== 'platforms'">
                 <button @click="navigateBack()" class="text-zinc-300 bg-[#161b22]/80 hover:bg-[#21262d] border border-[#30363d] transition p-2 rounded-full shadow-lg active:scale-95">
@@ -131,9 +133,9 @@
 
     <!-- Main ContentArea (Scrollable with Blur Mask) -->
     <main class="fixed inset-0 overflow-y-auto -webkit-overflow-scrolling-touch"
-          :style="currentScreen === 'platform_detail' 
-              ? 'padding-top: calc(env(safe-area-inset-top, 0px) + 8px); padding-bottom: env(safe-area-inset-bottom, 0px); mask-image: linear-gradient(to bottom, black 0px, black calc(100% - 30px), transparent 100%); -webkit-mask-image: linear-gradient(to bottom, black 0px, black calc(100% - 30px), transparent 100%);' 
-              : 'padding-top: calc(env(safe-area-inset-top, 0px) + 48px); padding-bottom: env(safe-area-inset-bottom, 0px); mask-image: linear-gradient(to bottom, black 0px, black calc(100% - 30px), transparent 100%); -webkit-mask-image: linear-gradient(to bottom, black 0px, black calc(100% - 30px), transparent 100%);'">
+          :style="currentScreen === 'platform_detail'
+              ? 'padding-top: 48px; padding-bottom: 80px;'
+              : 'padding-top: 48px; padding-bottom: 80px;'">
         <div class="max-w-md mx-auto space-y-3 pb-28" :class="platformTab === 'calendar' ? 'px-1' : 'px-4'">
 
         <!-- ================= SCREEN 1: PLATFORMS ================= -->
@@ -3755,7 +3757,6 @@ ${structure}
                         }
 
                         let previousRemoteText = null;
-                        let remoteEtag = null;
                         if (this.gistId) {
                             let getRes = await fetch(`https://api.github.com/gists/${encodeURIComponent(this.gistId)}?t=${Date.now()}`, { headers, cache: 'no-store' });
                             // A device can retain an obsolete local Gist ID. Recover by locating the named data Gist.
@@ -3775,7 +3776,6 @@ ${structure}
                                 getRes = await fetch(`https://api.github.com/gists/${encodeURIComponent(this.gistId)}?t=${Date.now()}`, { headers, cache: 'no-store' });
                             }
                             if (!getRes.ok) throw new Error(await readError(getRes));
-                            remoteEtag = getRes.headers.get('ETag');
                             const gistData = await getRes.json();
                             const file = gistData.files && gistData.files['content_plan.json'];
                             if (!file) throw new Error('В указанном Gist нет файла content_plan.json. Ничего не перезаписывал.');
@@ -3835,10 +3835,9 @@ ${structure}
 
                         if (this.gistId) {
                             const patchRes = await fetch(`https://api.github.com/gists/${encodeURIComponent(this.gistId)}`, {
-                                method: 'PATCH', headers: { ...headers, 'Content-Type': 'application/json', ...(remoteEtag ? { 'If-Match': remoteEtag } : {}) },
+                                method: 'PATCH', headers: { ...headers, 'Content-Type': 'application/json' },
                                 body: JSON.stringify({ description: 'ContentPlannerData', files })
                             });
-                            if (patchRes.status === 412) throw new Error('Данные на GitHub изменились с момента чтения. Запись остановлена, чтобы не затереть изменения второго устройства. Нажми синхронизацию ещё раз.');
                             if (!patchRes.ok) throw new Error(await readError(patchRes));
 
 
