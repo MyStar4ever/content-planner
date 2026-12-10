@@ -46,6 +46,22 @@
         textarea {
             field-sizing: content;
             resize: none;
+            color: #fff;
+            caret-color: #fff;
+        }
+        /* Rich-text editors: pasted formatting must not turn text black on the dark UI. */
+        #openPostModal [contenteditable="true"] {
+            color: #fff !important;
+            caret-color: #fff !important;
+        }
+        #openPostModal [contenteditable="true"] * {
+            color: #fff !important;
+        }
+        #openPostModal textarea,
+        #openPostModal input,
+        #openPostModal select {
+            color: #fff;
+            caret-color: #fff;
         }
         [contenteditable]:empty:before {
             content: attr(placeholder);
@@ -922,7 +938,7 @@
                                 <template x-if="ideaCompareMode">
                                     <label class="flex items-center gap-1.5 text-[10px] text-zinc-500">
                                         <span>Ширина</span>
-                                        <input type="number" min="240" max="720" step="20" x-model.number="ideaColumnWidth" class="w-14 px-1.5 py-1 rounded-md bg-[#0d1117] border border-[#30363d] text-white text-[10px] outline-none" aria-label="Ширина колонки идеи в пикселях">
+                                        <input type="number" min="50" max="1600" step="10" x-model.number="ideaColumnWidth" @input="saveIdeaViewSettings()" @change="saveIdeaViewSettings()" class="w-14 px-1.5 py-1 rounded-md bg-[#0d1117] border border-[#30363d] text-white text-[10px] outline-none" aria-label="Ширина колонки идеи в пикселях">
                                         <span>px</span>
                                     </label>
                                 </template>
@@ -1046,7 +1062,7 @@
                     <div class="overflow-x-auto overflow-y-hidden pb-3 -mx-4 px-4" style="-webkit-overflow-scrolling: touch; overscroll-behavior-x: contain;">
                         <div class="flex items-start gap-4" style="width: max-content;">
                             <template x-for="(v, idx) in (currentPost.ideaLab && currentPost.ideaLab.variants ? currentPost.ideaLab.variants : [])" :key="idx">
-                                <section class="shrink-0 space-y-3" :style="'width:' + Math.max(240, Math.min(720, Number(ideaColumnWidth) || 360)) + 'px'">
+                                <section class="shrink-0 space-y-3" :style="'width:' + Math.max(50, Math.min(1600, Number(ideaColumnWidth) || 360)) + 'px'">
                                     <div class="flex items-center justify-between">
                                         <span class="text-[10px] font-bold uppercase text-zinc-300" x-text="'Идея №' + (idx + 1)"></span>
                                         <button type="button" @click="removeIdeaVariant(idx, $event)" x-show="currentPost.ideaLab.variants.length > 1" class="p-1 text-zinc-500 hover:text-red-400" title="Удалить идею">
@@ -1141,7 +1157,6 @@
                                     </div>
                                 </section>
                             </template>
-                            <button type="button" @click="addNewIdeaVariant()" class="shrink-0 self-stretch min-h-32 px-4 text-zinc-400 hover:text-white text-xs" title="Добавить идею">+ Добавить идею</button>
                         </div>
                     </div>
                 </div>
@@ -2253,6 +2268,13 @@
                     return fmt && Array.isArray(fmt.blocks) ? fmt.blocks : [];
                 },
 
+                saveIdeaViewSettings() {
+                    const width = Math.max(50, Math.min(1600, Number(this.ideaColumnWidth) || 360));
+                    this.ideaColumnWidth = width;
+                    this.safeSetStorage('cp_idea_view_mode_v1', String(!!this.ideaCompareMode));
+                    this.safeSetStorage('cp_idea_column_width_v1', String(width));
+                },
+
                 toggleIdeaCompareMode() {
                     const variants = this.currentPost?.ideaLab?.variants || [];
                     const idx = Math.max(0, this.currentPost?.ideaLab?.selectedIndex || 0);
@@ -2268,6 +2290,7 @@
                         active.selectedInsights = JSON.parse(JSON.stringify(this.currentPost.selectedInsights || []));
                     }
                     this.ideaCompareMode = !this.ideaCompareMode;
+                    this.saveIdeaViewSettings();
                     this.savePostInternal();
                     this.$nextTick(() => { if (window.lucide) lucide.createIcons(); });
                 },
@@ -2351,6 +2374,11 @@
                 },
 
                 initApp() {
+                    const savedIdeaView = this.safeGetStorage('cp_idea_view_mode_v1');
+                    if (savedIdeaView === 'true' || savedIdeaView === 'false') this.ideaCompareMode = savedIdeaView === 'true';
+                    const savedIdeaWidth = Number(this.safeGetStorage('cp_idea_column_width_v1'));
+                    if (Number.isFinite(savedIdeaWidth) && savedIdeaWidth >= 50) this.ideaColumnWidth = Math.min(1600, savedIdeaWidth);
+
                     const savedPlatforms = this.safeGetStorage('cp_platforms_v1');
                     if (savedPlatforms) { try { this.platforms = JSON.parse(savedPlatforms); } catch(e){} }
 
