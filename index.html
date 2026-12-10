@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Content Planner & Studio</title>
     <!-- iOS Web App & Home Screen Support -->
-    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">\n    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="ContentPlanner">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%2339d353'/%3E%3Cpath d='M7 10h10M7 14h6' stroke='%23000' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
@@ -71,8 +71,19 @@
             pointer-events: none;
             display: block;
         }
-        /* Mobile format editor fills the screen edge-to-edge without black bands. */
+        /* Mobile layout mirrors the habits tracker: document scrolls beneath a fixed transparent header. */
         @media (max-width: 767px) {
+            html, body { min-height: 100dvh !important; height: auto !important; overflow-x: clip !important; overflow-y: auto !important; }
+            body { padding-top: 0 !important; }
+            body > main {
+                position: relative !important;
+                inset: auto !important;
+                min-height: 100dvh !important;
+                overflow: visible !important;
+                padding-top: 56px !important;
+                padding-bottom: 80px !important;
+                -webkit-overflow-scrolling: touch;
+            }
             .format-manager-fullscreen {
                 padding-top: 12px;
                 padding-bottom: 12px;
@@ -80,6 +91,8 @@
                 padding-right: 14px;
                 overscroll-behavior: contain;
             }
+            #openPostModal { height: 100dvh !important; min-height: 100dvh !important; }
+            #openPostModal > .flex-1 { min-height: 0; padding-top: 56px !important; padding-bottom: 0 !important; }
         }
         /* Desktop post editor: use the available viewport; keep mobile sizing unchanged. */
         @media (min-width: 768px) {
@@ -97,7 +110,7 @@
         }
     </style>
 </head>
-<body class="h-screen overflow-hidden bg-black text-white font-sans antialiased" x-data="contentPlannerApp()" x-init="initApp()">
+<body class="min-h-screen overflow-x-hidden bg-black text-white font-sans antialiased" x-data="contentPlannerApp()" x-init="initApp()">
 
     <!-- Header (Transparent & Floating) -->
     <header class="fixed top-0 left-0 right-0 z-40 bg-transparent px-4 flex items-center justify-between" style="height: 48px;">
@@ -133,9 +146,7 @@
 
     <!-- Main ContentArea (Scrollable with Blur Mask) -->
     <main class="fixed inset-0 overflow-y-auto -webkit-overflow-scrolling-touch"
-          :style="currentScreen === 'platform_detail'
-              ? 'padding-top: 48px; padding-bottom: 80px;'
-              : 'padding-top: 48px; padding-bottom: 80px;'">
+          :style="window.innerWidth >= 768 ? 'padding-top: 48px; padding-bottom: 80px;' : ''">
         <div class="max-w-md mx-auto space-y-3 pb-28" :class="platformTab === 'calendar' ? 'px-1' : 'px-4'">
 
         <!-- ================= SCREEN 1: PLATFORMS ================= -->
@@ -996,7 +1007,7 @@
 
                     <div x-show="!ideaCompareMode">
                         <label class="text-xs text-zinc-400 font-medium">Формат</label>
-                        <select x-model="currentPost.formatId" @change="debouncedSave()" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-transparent text-white text-xs border border-[#30363d] focus:border-zinc-500 outline-none">
+                        <select x-model="currentPost.formatId" @change="handlePostFormatChange($event.target.value)" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-transparent text-white text-xs border border-[#30363d] focus:border-zinc-500 outline-none">
                             <template x-for="fmt in formats" :key="fmt.id">
                                 <option :value="fmt.id" x-text="fmt.name"></option>
                             </template>
@@ -1006,7 +1017,7 @@
 
                 <!-- BLOCKS FILLING -->
                 <div class="space-y-4 pt-2" x-show="!ideaCompareMode">
-                    <template x-for="blockDef in activePostFormatBlocks" :key="blockDef.key">
+                    <template x-for="blockDef in activePostFormatBlocks" :key="currentPost.formatId + ':' + blockDef.key">
                         <div class="space-y-1" x-data="{ openBlockMenu: false }">
                             <div class="flex items-center justify-between px-1">
                                 <div class="flex items-center space-x-1.5">
@@ -1026,6 +1037,7 @@
                                 </div>
                             </div>
                             <div contenteditable="true"
+                                 x-init="$nextTick(() => { $el.innerHTML = fixImageWrappersInHtml((currentPost.blocks && currentPost.blocks[blockDef.key]) || ''); })"
                                  :data-block-key="blockDef.key"
                                  placeholder="Введите текст..."
                                  @focus="saveBlockSelection(blockDef.key)"
@@ -1375,7 +1387,7 @@
 
                         <button @click="settingsSubView = 'gist'; $nextTick(() => { if (window.lucide) lucide.createIcons(); })" class="w-full py-2.5 px-3 rounded-xl bg-[#0d1117] hover:bg-[#21262d] text-zinc-200 border border-[#30363d] text-xs flex items-center justify-between transition group">
                             <div class="flex items-center space-x-2.5">
-                                <i data-lucide="github" class="w-4 h-4 text-purple-400"></i>
+                                <i data-lucide="git-branch" class="w-4 h-4 text-purple-400"></i>
                                 <span>GitHub Gist (Синхронизация)</span>
                             </div>
                             <i data-lucide="chevron-right" class="w-4 h-4 text-zinc-500 group-hover:text-white transition"></i>
@@ -2449,6 +2461,14 @@
 
                     if (this.githubToken) {
                         this.syncWithGist();
+                        this._remotePollTimer = setInterval(() => {
+                            if (document.visibilityState === 'visible' && !this._syncInFlight) this.syncWithGist();
+                        }, 120000);
+                        this._remoteRefreshHandler = () => {
+                            if (document.visibilityState === 'visible' && this.githubToken && !this._syncInFlight) this.syncWithGist();
+                        };
+                        document.addEventListener('visibilitychange', this._remoteRefreshHandler);
+                        window.addEventListener('focus', this._remoteRefreshHandler);
                     }
                     this.checkPostStatuses();
                     setInterval(() => {
@@ -2472,8 +2492,14 @@
                         // Keep the previous local state as a recovery snapshot before each write.
                         const backupKeys = ['cp_platforms_v1','cp_formats_v1','cp_posts_v1','cp_deleted_records_v1','cp_mkt_product_v1','cp_mkt_segments_v1','cp_mkt_avatars_v1','cp_mkt_observations_v1'];
                         const previousSnapshot = {};
-                        backupKeys.forEach(key => { const value = this.safeGetStorage(key); if (value !== null) previousSnapshot[key] = value; });
-                        if (Object.keys(previousSnapshot).length) this.safeSetStorage('cp_local_backup_v1', JSON.stringify({ savedAt: new Date().toISOString(), data: previousSnapshot }));
+                        const lastBackupAt = Number(this.safeGetStorage('cp_local_backup_at_v1') || 0);
+                        if (Date.now() - lastBackupAt > 5 * 60 * 1000) {
+                            backupKeys.forEach(key => { const value = this.safeGetStorage(key); if (value !== null) previousSnapshot[key] = value; });
+                            if (Object.keys(previousSnapshot).length) {
+                                this.safeSetStorage('cp_local_backup_v1', JSON.stringify({ savedAt: new Date().toISOString(), data: previousSnapshot }));
+                                this.safeSetStorage('cp_local_backup_at_v1', String(Date.now()));
+                            }
+                        }
                         const entries = [
                             ['cp_platforms_v1', JSON.stringify(this.platforms)],
                             ['cp_formats_v1', JSON.stringify(this.formats)],
@@ -2507,7 +2533,15 @@
 
                 debouncedSyncGist() {
                     clearTimeout(this._syncTimer);
-                    this._syncTimer = setTimeout(() => this.syncWithGist(), 2000);
+                    const blockedUntil = Number(this._syncBlockedUntil || 0);
+                    if (blockedUntil > Date.now()) {
+                        this.syncStatus = 'error';
+                        this.syncErrorMessage = 'GitHub временно ограничил запросы. Следующая попытка после ' + new Date(blockedUntil).toLocaleTimeString();
+                        return;
+                    }
+                    const lastStarted = Number(this._lastSyncStartedAt || 0);
+                    const waitForSpacing = Math.max(0, 60000 - (Date.now() - lastStarted));
+                    this._syncTimer = setTimeout(() => this.syncWithGist(), Math.max(20000, waitForSpacing));
                 },
 
                 buildMarketingContext() {
@@ -2733,6 +2767,29 @@
 
                 isSyncing: false,
                 saveTimeout: null,
+                handlePostFormatChange(formatId) {
+                    if (!this.currentPost) return;
+                    this.currentPost.formatId = formatId || '';
+                    if (!this.currentPost.blocks || typeof this.currentPost.blocks !== 'object') this.currentPost.blocks = {};
+                    const definitions = this.getFormatBlocks(this.currentPost.formatId);
+                    definitions.forEach(block => {
+                        if (typeof this.currentPost.blocks[block.key] !== 'string') this.currentPost.blocks[block.key] = '';
+                    });
+                    const variants = this.currentPost.ideaLab && this.currentPost.ideaLab.variants;
+                    const selected = variants && variants[this.currentPost.ideaLab.selectedIndex || 0];
+                    if (selected) {
+                        selected.formatId = this.currentPost.formatId;
+                        selected.blocks = JSON.parse(JSON.stringify(this.currentPost.blocks));
+                    }
+                    this.$nextTick(() => {
+                        document.querySelectorAll('#openPostModal [data-block-key]').forEach(el => {
+                            const key = el.getAttribute('data-block-key');
+                            el.innerHTML = fixImageWrappersInHtml((this.currentPost.blocks && this.currentPost.blocks[key]) || '');
+                        });
+                    });
+                    this.debouncedSave();
+                },
+
                 debouncedSave() {
                     this.isSyncing = true;
                     clearTimeout(this.saveTimeout);
@@ -3673,6 +3730,19 @@ ${structure}
                 },
 
                 async syncWithGist() {
+                    if (Number(this._syncBlockedUntil || 0) > Date.now()) {
+                        this.syncStatus = 'error';
+                        this.syncErrorMessage = 'GitHub временно ограничил запросы. Следующая попытка после ' + new Date(this._syncBlockedUntil).toLocaleTimeString();
+                        return;
+                    }
+                    const lastStarted = Number(this._lastSyncStartedAt || 0);
+                    const spacing = 60000 - (Date.now() - lastStarted);
+                    if (spacing > 0) {
+                        clearTimeout(this._syncTimer);
+                        this._syncTimer = setTimeout(() => this.syncWithGist(), spacing);
+                        return;
+                    }
+                    this._lastSyncStartedAt = Date.now();
                     if (!this.githubToken) {
                         this.syncStatus = 'local';
                         this.syncErrorMessage = 'GitHub Token не указан';
@@ -3694,6 +3764,13 @@ ${structure}
                     const readError = async (res) => {
                         let body = '';
                         try { body = await res.text(); } catch (_) {}
+                        if (res.status === 403 && (/rate limit exceeded|secondary rate limit/i.test(body))) {
+                            const resetHeader = Number(res.headers.get('X-RateLimit-Reset') || 0);
+                            const retryAfter = Number(res.headers.get('Retry-After') || 0);
+                            const until = resetHeader ? resetHeader * 1000 : (retryAfter ? Date.now() + retryAfter * 1000 : Date.now() + 60 * 60 * 1000);
+                            this._syncBlockedUntil = until;
+                            return `GitHub ограничил частоту запросов. Автоповторы остановлены до ${new Date(until).toLocaleTimeString()}, чтобы не усугублять блокировку.`;
+                        }
                         return `GitHub ${res.status} ${res.statusText || ''}: ${body.slice(0, 500)}`;
                     };
                     const mergeObjectsPreservingFields = (local, remote, preferRemote = false) => {
@@ -3829,7 +3906,28 @@ ${structure}
                             avatars: this.avatars, observations: this.observations,
                             updatedAt: new Date().toISOString()
                         };
+                        const payloadContent = {
+                            platforms: payload.platforms, formats: payload.formats, posts: payload.posts,
+                            deletedRecords: payload.deletedRecords, marketingProduct: payload.marketingProduct,
+                            segments: payload.segments, avatars: payload.avatars, observations: payload.observations
+                        };
                         const files = { 'content_plan.json': { content: JSON.stringify(payload, null, 2) } };
+                        let remoteComparable = null;
+                        if (previousRemoteText) {
+                            try {
+                                const r = JSON.parse(previousRemoteText);
+                                remoteComparable = {
+                                    platforms: r.platforms || [], formats: r.formats || [], posts: r.posts || [],
+                                    deletedRecords: r.deletedRecords || [], marketingProduct: r.marketingProduct || {},
+                                    segments: r.segments || [], avatars: r.avatars || [], observations: r.observations || []
+                                };
+                            } catch (_) {}
+                        }
+                        if (remoteComparable && JSON.stringify(remoteComparable) === JSON.stringify(payloadContent)) {
+                            this.syncStatus = 'synced';
+                            this.syncErrorMessage = '';
+                            return;
+                        }
                         // Keep the immediately previous server snapshot in the same Gist before replacing it.
                         if (previousRemoteText) files['content_plan_backup.json'] = { content: previousRemoteText };
 
@@ -3853,16 +3951,8 @@ ${structure}
                             if (!this.safeSetStorage('cp_gist_id', this.gistId)) throw new Error('Gist создан, но не удалось сохранить его ID локально. Скопируйте ID из GitHub: ' + this.gistId);
                         }
 
-                        // Verify the server accepted the exact version we just wrote (both create and update).
-                        const verifyRes = await fetch(`https://api.github.com/gists/${encodeURIComponent(this.gistId)}?t=${Date.now()}`, { headers, cache: 'no-store' });
-                        if (!verifyRes.ok) throw new Error('GitHub принял запись, но проверочное чтение не удалось: ' + await readError(verifyRes));
-                        const verifiedGist = await verifyRes.json();
-                        const verifiedFile = verifiedGist.files && verifiedGist.files['content_plan.json'];
-                        if (!verifiedFile || verifiedFile.truncated) throw new Error('Не удалось полностью проверить сохранённый файл на GitHub. Локальная копия сохранена; статус не отмечен как синхронизированный.');
-                        let verifiedPayload;
-                        try { verifiedPayload = JSON.parse(verifiedFile.content || ''); }
-                        catch (_) { throw new Error('Проверка GitHub не прошла: сервер вернул некорректный JSON. Локальная копия сохранена.'); }
-                        if (JSON.stringify(verifiedPayload) !== JSON.stringify(payload)) throw new Error('Проверка GitHub не прошла: содержимое на сервере отличается от отправленного. Локальная копия сохранена.');
+                        // PATCH/POST success is GitHub's write acknowledgement.
+                        // Avoid an immediate second GET: it doubles API use and caused rate-limit exhaustion.
 
                         this.syncStatus = 'synced';
                         this.syncErrorMessage = '';
