@@ -69,6 +69,16 @@
             pointer-events: none;
             display: block;
         }
+        /* Mobile format editor fills the screen edge-to-edge without black bands. */
+        @media (max-width: 767px) {
+            .format-manager-fullscreen {
+                padding-top: max(14px, env(safe-area-inset-top));
+                padding-bottom: max(14px, env(safe-area-inset-bottom));
+                padding-left: max(14px, env(safe-area-inset-left));
+                padding-right: max(14px, env(safe-area-inset-right));
+                overscroll-behavior: contain;
+            }
+        }
         /* Desktop post editor: use the available viewport; keep mobile sizing unchanged. */
         @media (min-width: 768px) {
             #openPostModal > .flex-1 {
@@ -690,8 +700,8 @@
 
 
     <!-- ================= MODAL: FORMATS MANAGER & CREATOR ================= -->
-    <div x-show="openFormatsManager" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" x-cloak>
-        <div @click.away="openFormatsManager = false" class="w-full max-w-lg bg-[#161b22] border border-[#30363d] rounded-3xl p-5 space-y-4 max-h-[90vh] overflow-y-auto shadow-2xl modal-enter">
+    <div x-show="openFormatsManager" class="fixed inset-0 z-50 bg-[#161b22] sm:bg-black/80 sm:backdrop-blur-sm flex items-stretch sm:items-center justify-center p-0 sm:p-4" x-cloak>
+        <div @click.away="openFormatsManager = false" class="w-full h-[100dvh] sm:h-auto max-w-none sm:max-w-lg bg-[#161b22] border-0 sm:border border-[#30363d] rounded-none sm:rounded-3xl p-4 sm:p-5 space-y-4 max-h-[100dvh] sm:max-h-[90vh] overflow-y-auto shadow-2xl modal-enter format-manager-fullscreen">
             
             <!-- VIEW 1: LIST OF FORMATS -->
             <template x-if="formatManagerView === 'list'">
@@ -1730,6 +1740,16 @@
 
     <!-- JavaScript Application Logic -->
     <script>
+        // Shared textarea helpers used by Alpine inline handlers.
+        function autoResize(el) {
+            if (!el) return;
+            el.style.height = 'auto';
+            el.style.height = Math.max(el.scrollHeight || 0, 24) + 'px';
+        }
+        function autoResizeAll(selector = 'textarea') {
+            document.querySelectorAll(selector).forEach(autoResize);
+        }
+
         function fixImageWrappersInHtml(html) {
             if (!html || typeof html !== 'string') return html || '';
             if (!html.includes('group/img') && !html.includes('bg-red-500')) return html;
@@ -1896,7 +1916,7 @@
                 },
                 editAvatar(a) {
                     const copy = JSON.parse(JSON.stringify(a));
-                    ['pains', 'needs', 'fears', 'objections', 'triggers', 'quotes'].forEach(key => {
+                    ['pains', 'needs', 'criteria', 'fears', 'objections', 'triggers', 'quotes'].forEach(key => {
                         if (!Array.isArray(copy[key])) {
                             if (typeof copy[key] === 'string' && copy[key].trim()) {
                                 copy[key] = copy[key].split('\n').map(l => l.trim()).filter(Boolean);
@@ -1922,16 +1942,39 @@
                     }
                 },
                 saveAvatar() {
-                    if (!this.currentAvatar.name.trim() || !this.currentAvatar.segmentId) return;
-                    if (this.currentAvatar.id) {
-                        const idx = this.avatars.findIndex(a => a.id === this.currentAvatar.id);
-                        if (idx !== -1) this.avatars[idx] = { ...this.currentAvatar, updatedAt: new Date().toISOString() };
+                    const draft = this.currentAvatar || {};
+                    const name = String(draft.name || '').trim();
+                    const segmentId = draft.segmentId == null ? '' : String(draft.segmentId);
+                    if (!name) { alert('Укажи название аватара.'); return; }
+                    if (!segmentId) { alert('Сначала выбери сегмент для аватара.'); return; }
+
+                    const now = new Date().toISOString();
+                    const normalized = { ...draft, name, segmentId, updatedAt: now };
+                    ['pains', 'needs', 'criteria', 'fears', 'objections', 'triggers', 'quotes'].forEach(key => {
+                        const value = normalized[key];
+                        normalized[key] = Array.isArray(value)
+                            ? value.map(v => String(v).trim()).filter(Boolean)
+                            : (typeof value === 'string' ? value.split('\\n').map(v => v.trim()).filter(Boolean) : []);
+                    });
+
+                    if (normalized.id) {
+                        const idx = this.avatars.findIndex(a => String(a.id) === String(normalized.id));
+                        if (idx === -1) { alert('Не удалось найти этот аватар в списке. Данные не закрыты и не удалены.'); return; }
+                        this.avatars.splice(idx, 1, normalized);
                     } else {
-                        const now = new Date().toISOString();
-                        this.avatars.push({ ...this.currentAvatar, id: 'ava_' + Date.now(), createdAt: now, updatedAt: now });
+                        normalized.id = 'ava_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+                        normalized.createdAt = now;
+                        this.avatars.push(normalized);
                     }
+
+                    // Save locally before closing the editor; keep the draft open if storage fails.
+                    const saved = this.saveData();
+                    if (saved === false) {
+                        alert('Не удалось сохранить аватар локально. Окно оставлено открытым.');
+                        return;
+                    }
+                    this.currentAvatar = JSON.parse(JSON.stringify(normalized));
                     this.openAvatarModal = false;
-                    this.saveData();
                 },
                 deleteAvatar(id) {
                     if (confirm('Удалить аватар?')) {
@@ -2447,14 +2490,17 @@
                             this.syncStatus = 'error';
                             this.syncErrorMessage = 'Не удалось записать локальные данные: ' + failed.map(x => x[0]).join(', ');
                             console.error(this.syncErrorMessage);
+                            return false;
                         }
                     } catch (e) {
                         console.error('Local save serialization failed:', e);
                         this.syncStatus = 'error';
                         this.syncErrorMessage = 'Ошибка локального сохранения: ' + (e.message || e);
+                        return false;
                     }
 
                     if (this.githubToken) this.debouncedSyncGist();
+                    return true;
                 },
 
                 debouncedSyncGist() {
@@ -3709,6 +3755,7 @@ ${structure}
                         }
 
                         let previousRemoteText = null;
+                        let remoteEtag = null;
                         if (this.gistId) {
                             let getRes = await fetch(`https://api.github.com/gists/${encodeURIComponent(this.gistId)}?t=${Date.now()}`, { headers, cache: 'no-store' });
                             // A device can retain an obsolete local Gist ID. Recover by locating the named data Gist.
@@ -3728,12 +3775,13 @@ ${structure}
                                 getRes = await fetch(`https://api.github.com/gists/${encodeURIComponent(this.gistId)}?t=${Date.now()}`, { headers, cache: 'no-store' });
                             }
                             if (!getRes.ok) throw new Error(await readError(getRes));
+                            remoteEtag = getRes.headers.get('ETag');
                             const gistData = await getRes.json();
                             const file = gistData.files && gistData.files['content_plan.json'];
                             if (!file) throw new Error('В указанном Gist нет файла content_plan.json. Ничего не перезаписывал.');
                             previousRemoteText = file.content;
                             if (file.truncated && file.raw_url) {
-                                const rawRes = await fetch(file.raw_url, { headers, cache: 'no-store' });
+                                const rawRes = await fetch(file.raw_url, { cache: 'no-store' });
                                 if (!rawRes.ok) throw new Error(await readError(rawRes));
                                 previousRemoteText = await rawRes.text();
                             }
@@ -3787,10 +3835,13 @@ ${structure}
 
                         if (this.gistId) {
                             const patchRes = await fetch(`https://api.github.com/gists/${encodeURIComponent(this.gistId)}`, {
-                                method: 'PATCH', headers: { ...headers, 'Content-Type': 'application/json' },
+                                method: 'PATCH', headers: { ...headers, 'Content-Type': 'application/json', ...(remoteEtag ? { 'If-Match': remoteEtag } : {}) },
                                 body: JSON.stringify({ description: 'ContentPlannerData', files })
                             });
+                            if (patchRes.status === 412) throw new Error('Данные на GitHub изменились с момента чтения. Запись остановлена, чтобы не затереть изменения второго устройства. Нажми синхронизацию ещё раз.');
                             if (!patchRes.ok) throw new Error(await readError(patchRes));
+
+
                         } else {
                             const createRes = await fetch('https://api.github.com/gists', {
                                 method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
@@ -3802,6 +3853,18 @@ ${structure}
                             this.gistId = created.id;
                             if (!this.safeSetStorage('cp_gist_id', this.gistId)) throw new Error('Gist создан, но не удалось сохранить его ID локально. Скопируйте ID из GitHub: ' + this.gistId);
                         }
+
+                        // Verify the server accepted the exact version we just wrote (both create and update).
+                        const verifyRes = await fetch(`https://api.github.com/gists/${encodeURIComponent(this.gistId)}?t=${Date.now()}`, { headers, cache: 'no-store' });
+                        if (!verifyRes.ok) throw new Error('GitHub принял запись, но проверочное чтение не удалось: ' + await readError(verifyRes));
+                        const verifiedGist = await verifyRes.json();
+                        const verifiedFile = verifiedGist.files && verifiedGist.files['content_plan.json'];
+                        if (!verifiedFile || verifiedFile.truncated) throw new Error('Не удалось полностью проверить сохранённый файл на GitHub. Локальная копия сохранена; статус не отмечен как синхронизированный.');
+                        let verifiedPayload;
+                        try { verifiedPayload = JSON.parse(verifiedFile.content || ''); }
+                        catch (_) { throw new Error('Проверка GitHub не прошла: сервер вернул некорректный JSON. Локальная копия сохранена.'); }
+                        if (JSON.stringify(verifiedPayload) !== JSON.stringify(payload)) throw new Error('Проверка GitHub не прошла: содержимое на сервере отличается от отправленного. Локальная копия сохранена.');
+
                         this.syncStatus = 'synced';
                         this.syncErrorMessage = '';
                     } catch (e) {
