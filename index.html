@@ -68,7 +68,7 @@
         </div>
         <div class="flex items-center space-x-2.5">
             <!-- Sync Status Indicator Dot -->
-            <div class="w-2.5 h-2.5 rounded-full shadow-lg transition-all" :class="syncStatusClass" :title="syncStatusText"></div>
+            <button type="button" @click="syncStatus === 'error' ? alert(syncErrorMessage || storageErrorMessage || syncStatusText) : syncWithGist()" class="w-2.5 h-2.5 rounded-full shadow-lg transition-all" :class="syncStatusClass" :title="syncStatusText" aria-label="Статус синхронизации"></button>
 
             <template x-if="currentScreen === 'platforms'">
                 <div class="flex items-center space-x-2">
@@ -189,15 +189,15 @@
                         <div class="p-4 rounded-2xl bg-[#161b22] border border-[#30363d] space-y-4">
                             <div>
                                 <label class="text-[10px] text-zinc-500 font-bold uppercase">Название продукта</label>
-                                <input type="text" x-model="marketingProduct.name" @input="saveData()" placeholder="Напр. Курс по Reels" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-transparent text-white text-xs border border-[#30363d] outline-none">
+                                <input type="text" x-model="marketingProduct.name" @input="marketingProduct.updatedAt = new Date().toISOString(); saveData()" placeholder="Напр. Курс по Reels" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-transparent text-white text-xs border border-[#30363d] outline-none">
                             </div>
                             <div>
                                 <label class="text-[10px] text-zinc-500 font-bold uppercase">Описание продукта</label>
-                                <textarea x-model="marketingProduct.description" @input="autoResize($el); saveData()" placeholder="О чем ваш продукт..." class="w-full mt-1 px-3 py-2.5 rounded-xl bg-transparent text-white text-xs border border-[#30363d] outline-none resize-none overflow-hidden"></textarea>
+                                <textarea x-model="marketingProduct.description" @input="marketingProduct.updatedAt = new Date().toISOString(); autoResize($el); saveData()" placeholder="О чем ваш продукт..." class="w-full mt-1 px-3 py-2.5 rounded-xl bg-transparent text-white text-xs border border-[#30363d] outline-none resize-none overflow-hidden"></textarea>
                             </div>
                             <div>
                                 <label class="text-[10px] text-zinc-500 font-bold uppercase">USP (УТП) / Оффер</label>
-                                <textarea x-model="marketingProduct.usp" @input="autoResize($el); saveData()" placeholder="Уникальное торговое предложение..." class="w-full mt-1 px-3 py-2.5 rounded-xl bg-transparent text-white text-xs border border-[#30363d] outline-none resize-none overflow-hidden"></textarea>
+                                <textarea x-model="marketingProduct.usp" @input="marketingProduct.updatedAt = new Date().toISOString(); autoResize($el); saveData()" placeholder="Уникальное торговое предложение..." class="w-full mt-1 px-3 py-2.5 rounded-xl bg-transparent text-white text-xs border border-[#30363d] outline-none resize-none overflow-hidden"></textarea>
                             </div>
                         </div>
                     </div>
@@ -902,6 +902,16 @@
                         <div class="flex items-center justify-between">
                             <label class="text-xs text-zinc-400 font-medium">Идеи (стопка)</label>
                             <div class="flex items-center space-x-2">
+                                <button type="button" @click="ideaCompareMode = !ideaCompareMode; $nextTick(() => { if (window.lucide) lucide.createIcons(); })" class="px-2 py-1.5 rounded-lg bg-[#0d1117] border border-[#30363d] text-[10px] text-zinc-300 hover:text-white" :title="ideaCompareMode ? 'Обычный вид' : 'Горизонтальная лента'">
+                                    <span x-text="ideaCompareMode ? 'Обычный вид' : 'В ряд'"></span>
+                                </button>
+                                <template x-if="ideaCompareMode">
+                                    <label class="flex items-center gap-1.5 text-[10px] text-zinc-500">
+                                        <span>Ширина</span>
+                                        <input type="number" min="240" max="720" step="20" x-model.number="ideaColumnWidth" class="w-14 px-1.5 py-1 rounded-md bg-[#0d1117] border border-[#30363d] text-white text-[10px] outline-none" aria-label="Ширина колонки идеи в пикселях">
+                                        <span>px</span>
+                                    </label>
+                                </template>
                                 <button @click="openIdeaLabModal()" class="p-1.5 rounded-xl bg-transparent hover:bg-[#161b22] text-amber-400 transition flex items-center justify-center border border-[#30363d]" title="Лаборатория идей">
                                     <i data-lucide="lightbulb" class="w-4 h-4"></i>
                                 </button>
@@ -912,7 +922,7 @@
                         </div>
 
                         <!-- Vertical Stack of Idea Boxes -->
-                        <div class="space-y-2.5 mt-2">
+                        <div class="space-y-2.5 mt-2" x-show="!ideaCompareMode">
                             <template x-for="(v, idx) in (currentPost.ideaLab && currentPost.ideaLab.variants ? currentPost.ideaLab.variants : [])" :key="idx">
                                 <div @click="switchIdeaVariant(idx)"
                                      class="p-3 rounded-2xl border transition cursor-pointer space-y-2"
@@ -942,7 +952,7 @@
                         </div>
                     </div>
 
-                    <div>
+                    <div x-show="!ideaCompareMode">
                         <label class="text-xs text-zinc-400 font-medium">Формат</label>
                         <select x-model="currentPost.formatId" @change="debouncedSave()" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-transparent text-white text-xs border border-[#30363d] focus:border-zinc-500 outline-none">
                             <template x-for="fmt in formats" :key="fmt.id">
@@ -953,7 +963,7 @@
                 </div>
 
                 <!-- BLOCKS FILLING -->
-                <div class="space-y-4 pt-2">
+                <div class="space-y-4 pt-2" x-show="!ideaCompareMode">
                     <template x-for="blockDef in activePostFormatBlocks" :key="blockDef.key">
                         <div class="space-y-1" x-data="{ openBlockMenu: false }">
                             <div class="flex items-center justify-between px-1">
@@ -1015,6 +1025,44 @@
                                  class="w-full min-h-[90px] px-3.5 py-3 rounded-xl bg-transparent text-white text-xs border border-[#30363d] focus:border-zinc-500 outline-none overflow-y-auto"></div>
                         </div>
                     </template>
+                </div>
+
+                <!-- HORIZONTAL IDEA COMPARISON: independent editable columns -->
+                <div x-show="ideaCompareMode" x-cloak class="pt-2">
+                    <div class="overflow-x-auto overflow-y-hidden pb-3 -mx-4 px-4" style="-webkit-overflow-scrolling: touch;">
+                        <div class="flex items-start gap-3" style="width: max-content;">
+                            <template x-for="(v, idx) in (currentPost.ideaLab && currentPost.ideaLab.variants ? currentPost.ideaLab.variants : [])" :key="idx">
+                                <section class="shrink-0 rounded-2xl border border-[#30363d] bg-[#0d1117] p-3 space-y-3" :style="'width:' + Math.max(240, Math.min(720, Number(ideaColumnWidth) || 360)) + 'px'">
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-[10px] font-bold uppercase text-zinc-300" x-text="'Идея №' + (idx + 1)"></span>
+                                        <button type="button" @click="removeIdeaVariant(idx, $event)" x-show="currentPost.ideaLab.variants.length > 1" class="p-1 text-zinc-500 hover:text-red-400" title="Удалить идею"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                                    </div>
+                                    <textarea x-model="v.title" @input="saveIdeaColumn(idx)" placeholder="О чем этот пост..." class="w-full px-3 py-2.5 rounded-xl bg-transparent text-white text-xs border border-[#30363d] outline-none resize-none overflow-hidden"></textarea>
+                                    <div>
+                                        <label class="text-[10px] text-zinc-500 font-bold uppercase">Формат</label>
+                                        <select x-model="v.formatId" @change="saveIdeaColumn(idx)" class="w-full mt-1 px-2 py-2 rounded-lg bg-transparent text-white text-xs border border-[#30363d] outline-none">
+                                            <template x-for="fmt in formats" :key="fmt.id"><option :value="fmt.id" x-text="fmt.name"></option></template>
+                                        </select>
+                                    </div>
+                                    <div class="space-y-3">
+                                        <template x-for="blockDef in getFormatBlocks(v.formatId)" :key="blockDef.key">
+                                            <div class="space-y-1">
+                                                <div class="flex items-center justify-between px-1">
+                                                    <label class="text-[11px] font-bold text-zinc-300" x-text="blockDef.label"></label>
+                                                    <div class="flex items-center gap-2">
+                                                        <span class="text-[10px] text-zinc-500" x-text="formatWordCountInfo(v.blocks && v.blocks[blockDef.key] || '')"></span>
+                                                        <button type="button" @click="triggerIdeaColumnImageUpload(idx, blockDef.key)" class="p-1 text-zinc-500 hover:text-white" title="Добавить изображение"><i data-lucide="image" class="w-3.5 h-3.5"></i></button>
+                                                    </div>
+                                                </div>
+                                                <div contenteditable="true" :data-idea-index="idx" :data-idea-block-key="blockDef.key" :data-idea-editor="'idea-' + idx + '-' + blockDef.key" x-init="$el.innerHTML = (v.blocks && v.blocks[blockDef.key]) || ''" @input="if (!v.blocks) v.blocks = {}; v.blocks[blockDef.key] = $el.innerHTML; saveIdeaColumn(idx)" @blur="if (!v.blocks) v.blocks = {}; v.blocks[blockDef.key] = $el.innerHTML; saveIdeaColumn(idx)" class="w-full min-h-[90px] px-3 py-3 rounded-xl bg-transparent text-white text-xs border border-[#30363d] focus:border-zinc-500 outline-none overflow-y-auto" :aria-label="blockDef.label"></div>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </section>
+                            </template>
+                            <button type="button" @click="addNewIdeaVariant()" class="shrink-0 self-stretch min-h-32 px-4 rounded-2xl border border-dashed border-[#454b54] text-zinc-400 hover:text-white hover:border-zinc-400 text-xs" title="Добавить идею">+ Добавить идею</button>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- LIVE PREVIEW & COPY BUTTON -->
@@ -1660,6 +1708,7 @@
                 ],
 
                 posts: [], // { id, platformId, formatId, title, blocks: {}, scheduledDate, status: 'idea'|'published', results: {views, likes, leads}, createdAt }
+                deletedRecords: [], // tombstones replicated between devices to prevent deleted records reappearing
 
                 // Modals
                 openSettingsModal: false,
@@ -1681,6 +1730,8 @@
 
                 // Post editing
                 editingPostId: null,
+                ideaCompareMode: false,
+                ideaColumnWidth: 360,
                 currentPost: {
                     platformId: '',
                     formatId: 'reels_classic',
@@ -1732,15 +1783,22 @@
                     if (!this.currentSegment.name.trim()) return;
                     if (this.currentSegment.id) {
                         const idx = this.segments.findIndex(s => s.id === this.currentSegment.id);
-                        if (idx !== -1) this.segments[idx] = { ...this.currentSegment };
+                        if (idx !== -1) this.segments[idx] = { ...this.currentSegment, updatedAt: new Date().toISOString() };
                     } else {
-                        this.segments.push({ ...this.currentSegment, id: 'seg_' + Date.now() });
+                        const now = new Date().toISOString();
+                        this.segments.push({ ...this.currentSegment, id: 'seg_' + Date.now(), createdAt: now, updatedAt: now });
                     }
                     this.openSegmentModal = false;
                     this.saveData();
                 },
+                addDeletionTombstone(type, id) {
+                    if (!Array.isArray(this.deletedRecords)) this.deletedRecords = [];
+                    this.deletedRecords.push({ type, id: String(id), deletedAt: new Date().toISOString() });
+                },
                 deleteSegment(id) {
                     if (confirm('Удалить сегмент и все связанные данные?')) {
+                        this.addDeletionTombstone('segment', id);
+                        this.avatars.filter(a => String(a.segmentId) === String(id)).forEach(a => this.addDeletionTombstone('avatar', a.id));
                         this.segments = this.segments.filter(s => s.id !== id);
                         this.avatars = this.avatars.filter(a => a.segmentId !== id);
                         this.saveData();
@@ -1795,15 +1853,17 @@
                     if (!this.currentAvatar.name.trim() || !this.currentAvatar.segmentId) return;
                     if (this.currentAvatar.id) {
                         const idx = this.avatars.findIndex(a => a.id === this.currentAvatar.id);
-                        if (idx !== -1) this.avatars[idx] = { ...this.currentAvatar };
+                        if (idx !== -1) this.avatars[idx] = { ...this.currentAvatar, updatedAt: new Date().toISOString() };
                     } else {
-                        this.avatars.push({ ...this.currentAvatar, id: 'ava_' + Date.now() });
+                        const now = new Date().toISOString();
+                        this.avatars.push({ ...this.currentAvatar, id: 'ava_' + Date.now(), createdAt: now, updatedAt: now });
                     }
                     this.openAvatarModal = false;
                     this.saveData();
                 },
                 deleteAvatar(id) {
                     if (confirm('Удалить аватар?')) {
+                        this.addDeletionTombstone('avatar', id);
                         this.avatars = this.avatars.filter(a => a.id !== id);
                         this.saveData();
                     }
@@ -2062,6 +2122,9 @@
                 gistId: '',
                 syncStatus: 'local', // local | syncing | synced | error
                 syncErrorMessage: '',
+                storageErrorMessage: '',
+                _syncInFlight: false,
+                _syncRequested: false,
                 aiKeys: [],
                 activeAiKeyId: '',
                 isGeneratingAI: false,
@@ -2098,6 +2161,24 @@
                 get activePostFormatBlocks() {
                     const fmt = this.formats.find(f => f.id === this.currentPost.formatId);
                     return fmt ? fmt.blocks : [];
+                },
+
+                getFormatBlocks(formatId) {
+                    const fmt = this.formats.find(f => f.id === formatId);
+                    return fmt && Array.isArray(fmt.blocks) ? fmt.blocks : [];
+                },
+
+                saveIdeaColumn(index) {
+                    const variants = this.currentPost?.ideaLab?.variants;
+                    if (!Array.isArray(variants) || !variants[index]) return;
+                    const v = variants[index];
+                    if (!v.blocks || typeof v.blocks !== 'object') v.blocks = {};
+                    if (this.currentPost.ideaLab.selectedIndex === index) {
+                        this.currentPost.title = v.title || '';
+                        this.currentPost.formatId = v.formatId || '';
+                        this.currentPost.blocks = JSON.parse(JSON.stringify(v.blocks));
+                    }
+                    this.savePostInternal();
                 },
 
                 stripHtml(html) {
@@ -2141,7 +2222,7 @@
                     switch(this.syncStatus) {
                         case 'synced': return 'Синхронизировано с GitHub Gist';
                         case 'syncing': return 'Синхронизация с GitHub...';
-                        case 'error': return this.syncErrorMessage || 'Ошибка синхронизации Gist';
+                        case 'error': return this.syncErrorMessage || this.storageErrorMessage || 'Ошибка синхронизации Gist';
                         default: return 'Работа в локальном режиме';
                     }
                 },
@@ -2150,7 +2231,14 @@
                     try { return localStorage.getItem(key); } catch(e) { return null; }
                 },
                 safeSetStorage(key, val) {
-                    try { localStorage.setItem(key, val); } catch(e) {}
+                    try {
+                        localStorage.setItem(key, val);
+                        return true;
+                    } catch(e) {
+                        console.error('localStorage write failed for ' + key, e);
+                        this.storageErrorMessage = 'Не удалось сохранить данные локально: ' + (e && e.message ? e.message : 'ошибка памяти браузера');
+                        return false;
+                    }
                 },
 
                 initApp() {
@@ -2196,6 +2284,8 @@
 
                     const savedPosts = this.safeGetStorage('cp_posts_v1');
                     if (savedPosts) { try { this.posts = JSON.parse(savedPosts); } catch(e){} }
+                    const savedDeletedRecords = this.safeGetStorage('cp_deleted_records_v1');
+                    if (savedDeletedRecords) { try { this.deletedRecords = JSON.parse(savedDeletedRecords) || []; } catch(e){} }
 
                     const savedMktProduct = this.safeGetStorage('cp_mkt_product_v1');
                     if (savedMktProduct) { try { this.marketingProduct = JSON.parse(savedMktProduct); } catch(e){} }
@@ -2248,25 +2338,32 @@
 
                 saveData() {
                     try {
-                        localStorage.setItem('cp_platforms_v1', JSON.stringify(this.platforms));
-                        localStorage.setItem('cp_formats_v1', JSON.stringify(this.formats));
-                        localStorage.setItem('cp_posts_v1', JSON.stringify(this.posts));
-                        localStorage.setItem('cp_ai_keys_v1', JSON.stringify(this.aiKeys));
-                        localStorage.setItem('cp_active_ai_key_id', this.activeAiKeyId);
-                        
-                        localStorage.setItem('cp_mkt_product_v1', JSON.stringify(this.marketingProduct));
-                        localStorage.setItem('cp_mkt_segments_v1', JSON.stringify(this.segments));
-                        localStorage.setItem('cp_mkt_avatars_v1', JSON.stringify(this.avatars));
-                        localStorage.setItem('cp_mkt_observations_v1', JSON.stringify(this.observations));
-                        localStorage.setItem('cp_ai_commands_v1', JSON.stringify(this.aiCommands));
+                        const entries = [
+                            ['cp_platforms_v1', JSON.stringify(this.platforms)],
+                            ['cp_formats_v1', JSON.stringify(this.formats)],
+                            ['cp_posts_v1', JSON.stringify(this.posts)],
+                            ['cp_deleted_records_v1', JSON.stringify(this.deletedRecords || [])],
+                            ['cp_ai_keys_v1', JSON.stringify(this.aiKeys)],
+                            ['cp_active_ai_key_id', this.activeAiKeyId],
+                            ['cp_mkt_product_v1', JSON.stringify(this.marketingProduct)],
+                            ['cp_mkt_segments_v1', JSON.stringify(this.segments)],
+                            ['cp_mkt_avatars_v1', JSON.stringify(this.avatars)],
+                            ['cp_mkt_observations_v1', JSON.stringify(this.observations)],
+                            ['cp_ai_commands_v1', JSON.stringify(this.aiCommands)]
+                        ];
+                        const failed = entries.filter(([key, value]) => !this.safeSetStorage(key, value));
+                        if (failed.length) {
+                            this.syncStatus = 'error';
+                            this.syncErrorMessage = 'Не удалось записать локальные данные: ' + failed.map(x => x[0]).join(', ');
+                            console.error(this.syncErrorMessage);
+                        }
                     } catch (e) {
-                        console.error('Storage quota exceeded:', e);
-                        alert('Внимание: память браузера (localStorage) переполнена изображениями! Удалите старые посты.');
+                        console.error('Local save serialization failed:', e);
+                        this.syncStatus = 'error';
+                        this.syncErrorMessage = 'Ошибка локального сохранения: ' + (e.message || e);
                     }
 
-                    if (this.githubToken) {
-                        this.debouncedSyncGist();
-                    }
+                    if (this.githubToken) this.debouncedSyncGist();
                 },
 
                 debouncedSyncGist() {
@@ -2422,9 +2519,10 @@
                     } else {
                         const fmt = {
                             id: 'fmt_' + Date.now(),
-                            updatedAt: new Date().toISOString(),
                             name: this.newFormatName.trim(),
                             color: '#' + Math.floor(Math.random()*16777215).toString(16),
+                            createdAt: new Date().toISOString(),
+                            updatedAt: new Date().toISOString(),
                             blocks: this.newFormatBlocks.map((b, i) => ({
                                 key: 'block_' + i + '_' + Date.now(),
                                 label: b.label || ('Блок ' + (i+1)),
@@ -2476,6 +2574,7 @@
 
                 deleteFormat(fmtId) {
                     if (confirm('Удалить этот формат?')) {
+                        this.addDeletionTombstone('format', fmtId);
                         this.formats = this.formats.filter(f => f.id !== fmtId);
                         this.saveData();
                     }
@@ -2893,6 +2992,7 @@
 
                 deletePost(postId) {
                     if (confirm('Удалить эту идею/пост?')) {
+                        this.addDeletionTombstone('post', postId);
                         this.posts = this.posts.filter(p => p.id !== postId);
                         this.saveData();
                     }
@@ -3434,141 +3534,160 @@ ${structure}
                 },
 
                 async syncWithGist() {
-                    if (!this.githubToken) return;
+                    if (!this.githubToken) {
+                        this.syncStatus = 'local';
+                        this.syncErrorMessage = 'GitHub Token не указан';
+                        return;
+                    }
+                    if (this._syncInFlight) {
+                        this._syncRequested = true;
+                        return;
+                    }
+                    this._syncInFlight = true;
                     this.syncStatus = 'syncing';
                     this.syncErrorMessage = '';
-                    try {
-                        const headers = {
-                            'Authorization': `token ${this.githubToken.trim()}`,
-                            'Accept': 'application/vnd.github+json'
-                        };
-                        const readError = async (res) => {
-                            let message = `GitHub API: ${res.status} ${res.statusText}`;
-                            try {
-                                const data = await res.json();
-                                if (data && data.message) message += ` — ${data.message}`;
-                            } catch (_) {}
-                            return message;
-                        };
 
-                        // If no Gist ID is saved, search all available pages before creating a new one.
+                    const headers = {
+                        'Authorization': `Bearer ${this.githubToken.trim()}`,
+                        'Accept': 'application/vnd.github+json',
+                        'X-GitHub-Api-Version': '2022-11-28'
+                    };
+                    const readError = async (res) => {
+                        let body = '';
+                        try { body = await res.text(); } catch (_) {}
+                        return `GitHub ${res.status} ${res.statusText || ''}: ${body.slice(0, 500)}`;
+                    };
+                    const mergeById = (localItems, remoteItems) => {
+                        const map = new Map();
+                        (Array.isArray(localItems) ? localItems : []).forEach(item => {
+                            if (item && item.id != null) map.set(String(item.id), item);
+                        });
+                        (Array.isArray(remoteItems) ? remoteItems : []).forEach(remote => {
+                            if (!remote || remote.id == null) return;
+                            const key = String(remote.id);
+                            if (!map.has(key)) { map.set(key, remote); return; }
+                            const local = map.get(key);
+                            const localTime = Date.parse(local.updatedAt || local.createdAt || 0) || 0;
+                            const remoteTime = Date.parse(remote.updatedAt || remote.createdAt || 0) || 0;
+                            // If no trustworthy timestamp exists, keep local and never silently replace it.
+                            if (remoteTime > localTime) map.set(key, { ...local, ...remote });
+                        });
+                        return Array.from(map.values());
+                    };
+
+                    try {
+                        // Discover an existing Gist across pages. Do not create a duplicate just because page 1 was incomplete.
                         if (!this.gistId) {
-                            let existing = null;
+                            let found = null;
                             for (let page = 1; page <= 10; page++) {
                                 const listRes = await fetch(`https://api.github.com/gists?per_page=100&page=${page}`, { headers });
                                 if (!listRes.ok) throw new Error(await readError(listRes));
-                                const gists = await listRes.json();
-                                existing = gists.find(g => g.description === 'ContentPlannerData' && g.files && g.files['content_plan.json']);
-                                if (existing || gists.length < 100) break;
+                                const list = await listRes.json();
+                                if (!Array.isArray(list)) throw new Error('GitHub вернул некорректный список Gist');
+                                found = list.find(g => g.description === 'ContentPlannerData' && g.files && g.files['content_plan.json']);
+                                if (found || list.length < 100) break;
                             }
-                            if (existing) {
-                                this.gistId = existing.id;
-                                this.safeSetStorage('cp_gist_id', this.gistId);
+                            if (found) {
+                                this.gistId = found.id;
+                                if (!this.safeSetStorage('cp_gist_id', this.gistId)) throw new Error('Не удалось сохранить Gist ID на этом устройстве');
                             }
                         }
 
-                        const mergeById = (localItems, remoteItems) => {
-                            const map = new Map();
-                            const keyFor = item => item && item.id != null ? String(item.id) : JSON.stringify(item);
-                            (Array.isArray(localItems) ? localItems : []).forEach(item => map.set(keyFor(item), item));
-                            (Array.isArray(remoteItems) ? remoteItems : []).forEach(remote => {
-                                const key = keyFor(remote);
-                                if (!map.has(key)) {
-                                    map.set(key, remote);
-                                    return;
-                                }
-                                const local = map.get(key);
-                                const localTime = new Date(local.updatedAt || local.createdAt || 0).getTime() || 0;
-                                const remoteTime = new Date(remote.updatedAt || remote.createdAt || 0).getTime() || 0;
-                                if (remoteTime > localTime) map.set(key, remote);
-                            });
-                            return Array.from(map.values());
-                        };
-
-                        // Pull first. Never push local data if the remote read failed or is malformed.
-                        let remoteContent = null;
+                        let previousRemoteText = null;
                         if (this.gistId) {
-                            const getRes = await fetch(`https://api.github.com/gists/${this.gistId}?t=${Date.now()}`, { headers });
+                            const getRes = await fetch(`https://api.github.com/gists/${encodeURIComponent(this.gistId)}?t=${Date.now()}`, { headers, cache: 'no-store' });
                             if (!getRes.ok) throw new Error(await readError(getRes));
                             const gistData = await getRes.json();
                             const file = gistData.files && gistData.files['content_plan.json'];
-                            if (!file || typeof file.content !== 'string') throw new Error('В Gist не найден файл content_plan.json. Данные не перезаписаны.');
-                            try {
-                                remoteContent = JSON.parse(file.content);
-                            } catch (_) {
-                                throw new Error('Файл content_plan.json в Gist повреждён или содержит некорректный JSON. Локальные данные не отправлены.');
+                            if (!file) throw new Error('В указанном Gist нет файла content_plan.json. Ничего не перезаписывал.');
+                            previousRemoteText = file.content;
+                            if (file.truncated && file.raw_url) {
+                                const rawRes = await fetch(file.raw_url, { headers, cache: 'no-store' });
+                                if (!rawRes.ok) throw new Error(await readError(rawRes));
+                                previousRemoteText = await rawRes.text();
                             }
-                            if (!remoteContent || typeof remoteContent !== 'object') throw new Error('Не удалось прочитать данные из Gist. Локальные данные не отправлены.');
+                            let remoteContent;
+                            try { remoteContent = JSON.parse(previousRemoteText); }
+                            catch (e) { throw new Error('Файл content_plan.json в Gist повреждён или содержит некорректный JSON. Ничего не перезаписывал.'); }
+                            if (!remoteContent || typeof remoteContent !== 'object' || !Array.isArray(remoteContent.posts) || !Array.isArray(remoteContent.platforms) || !Array.isArray(remoteContent.formats)) {
+                                throw new Error('Структура данных в Gist не распознана. Ничего не перезаписывал.');
+                            }
 
-                            this.posts = mergeById(this.posts, remoteContent.posts)
-                                .sort((a,b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+                            const tombstoneMap = new Map();
+                            [...(this.deletedRecords || []), ...(Array.isArray(remoteContent.deletedRecords) ? remoteContent.deletedRecords : [])].forEach(t => {
+                                if (t && t.type && t.id != null) {
+                                    const key = t.type + ':' + String(t.id);
+                                    const old = tombstoneMap.get(key);
+                                    if (!old || (Date.parse(t.deletedAt || 0) || 0) > (Date.parse(old.deletedAt || 0) || 0)) tombstoneMap.set(key, t);
+                                }
+                            });
+                            this.deletedRecords = Array.from(tombstoneMap.values());
+                            const isDeleted = (type, item) => this.deletedRecords.some(t => t.type === type && String(t.id) === String(item.id));
+                            this.posts = mergeById(this.posts, remoteContent.posts).filter(x => !isDeleted('post', x)).sort((a,b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
                             this.platforms = mergeById(this.platforms, remoteContent.platforms);
-                            this.formats = mergeById(this.formats, remoteContent.formats);
-                            this.segments = mergeById(this.segments, remoteContent.segments);
-                            this.avatars = mergeById(this.avatars, remoteContent.avatars);
-                            this.observations = mergeById(this.observations, remoteContent.observations);
-
-                            if (remoteContent.marketingProduct && typeof remoteContent.marketingProduct === 'object') {
-                                const localTime = new Date(this.marketingProduct?.updatedAt || 0).getTime() || 0;
-                                const remoteTime = new Date(remoteContent.marketingProduct.updatedAt || 0).getTime() || 0;
-                                if (!this.marketingProduct || remoteTime > localTime) this.marketingProduct = remoteContent.marketingProduct;
+                            this.formats = mergeById(this.formats, remoteContent.formats).filter(x => !isDeleted('format', x));
+                            this.segments = mergeById(this.segments, remoteContent.segments || []).filter(x => !isDeleted('segment', x));
+                            this.avatars = mergeById(this.avatars, remoteContent.avatars || []).filter(x => !isDeleted('avatar', x));
+                            this.observations = mergeById(this.observations, remoteContent.observations || []);
+                            if (remoteContent.marketingProduct && (!this.marketingProduct || !this.marketingProduct.updatedAt || (Date.parse(remoteContent.marketingProduct.updatedAt) || 0) > (Date.parse(this.marketingProduct.updatedAt || 0) || 0))) {
+                                this.marketingProduct = { ...this.marketingProduct, ...remoteContent.marketingProduct };
                             }
+
+                            const localWrites = [
+                                ['cp_platforms_v1', JSON.stringify(this.platforms)], ['cp_formats_v1', JSON.stringify(this.formats)],
+                                ['cp_posts_v1', JSON.stringify(this.posts)], ['cp_deleted_records_v1', JSON.stringify(this.deletedRecords)], ['cp_mkt_product_v1', JSON.stringify(this.marketingProduct)],
+                                ['cp_mkt_segments_v1', JSON.stringify(this.segments)], ['cp_mkt_avatars_v1', JSON.stringify(this.avatars)],
+                                ['cp_mkt_observations_v1', JSON.stringify(this.observations)]
+                            ];
+                            const failedWrites = localWrites.filter(([key, value]) => !this.safeSetStorage(key, value));
+                            if (failedWrites.length) throw new Error('Не удалось сохранить объединённые данные локально: ' + failedWrites.map(x => x[0]).join(', '));
                         }
 
                         const payload = {
-                            platforms: this.platforms,
-                            formats: this.formats,
-                            posts: this.posts,
-                            marketingProduct: this.marketingProduct,
-                            segments: this.segments,
-                            avatars: this.avatars,
-                            observations: this.observations,
+                            platforms: this.platforms, formats: this.formats, posts: this.posts,
+                            deletedRecords: this.deletedRecords || [],
+                            marketingProduct: this.marketingProduct, segments: this.segments,
+                            avatars: this.avatars, observations: this.observations,
                             updatedAt: new Date().toISOString()
                         };
+                        const files = { 'content_plan.json': { content: JSON.stringify(payload, null, 2) } };
+                        // Keep the immediately previous server snapshot in the same Gist before replacing it.
+                        if (previousRemoteText) files['content_plan_backup.json'] = { content: previousRemoteText };
 
                         if (this.gistId) {
-                            const patchRes = await fetch(`https://api.github.com/gists/${this.gistId}`, {
-                                method: 'PATCH',
-                                headers: { ...headers, 'Content-Type': 'application/json' },
-                                body: JSON.stringify({
-                                    description: 'ContentPlannerData',
-                                    files: { 'content_plan.json': { content: JSON.stringify(payload, null, 2) } }
-                                })
+                            const patchRes = await fetch(`https://api.github.com/gists/${encodeURIComponent(this.gistId)}`, {
+                                method: 'PATCH', headers: { ...headers, 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ description: 'ContentPlannerData', files })
                             });
                             if (!patchRes.ok) throw new Error(await readError(patchRes));
                         } else {
                             const createRes = await fetch('https://api.github.com/gists', {
-                                method: 'POST',
-                                headers: { ...headers, 'Content-Type': 'application/json' },
-                                body: JSON.stringify({
-                                    description: 'ContentPlannerData',
-                                    public: false,
-                                    files: { 'content_plan.json': { content: JSON.stringify(payload, null, 2) } }
-                                })
+                                method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ description: 'ContentPlannerData', public: false, files })
                             });
                             if (!createRes.ok) throw new Error(await readError(createRes));
                             const created = await createRes.json();
+                            if (!created || !created.id) throw new Error('GitHub создал Gist, но не вернул его ID');
                             this.gistId = created.id;
-                            this.safeSetStorage('cp_gist_id', this.gistId);
+                            if (!this.safeSetStorage('cp_gist_id', this.gistId)) throw new Error('Gist создан, но не удалось сохранить его ID локально. Скопируйте ID из GitHub: ' + this.gistId);
                         }
-
-                        // Persist merged state only after the remote operation succeeds.
-                        localStorage.setItem('cp_platforms_v1', JSON.stringify(this.platforms));
-                        localStorage.setItem('cp_formats_v1', JSON.stringify(this.formats));
-                        localStorage.setItem('cp_posts_v1', JSON.stringify(this.posts));
-                        localStorage.setItem('cp_mkt_product_v1', JSON.stringify(this.marketingProduct));
-                        localStorage.setItem('cp_mkt_segments_v1', JSON.stringify(this.segments));
-                        localStorage.setItem('cp_mkt_avatars_v1', JSON.stringify(this.avatars));
-                        localStorage.setItem('cp_mkt_observations_v1', JSON.stringify(this.observations));
                         this.syncStatus = 'synced';
+                        this.syncErrorMessage = '';
                     } catch (e) {
                         console.error('Gist sync error:', e);
-                        this.syncErrorMessage = e.message || 'Неизвестная ошибка синхронизации';
                         this.syncStatus = 'error';
+                        this.syncErrorMessage = e && e.message ? e.message : String(e);
+                    } finally {
+                        this._syncInFlight = false;
+                        if (this._syncRequested) {
+                            this._syncRequested = false;
+                            this.debouncedSyncGist();
+                        }
                     }
                 },
 
                 activeImageBlockKey: null,
+                activeIdeaColumnIndex: null,
                 savedBlockRange: null,
                 saveBlockSelection(blockKey) {
                     this.activeImageBlockKey = blockKey;
@@ -3578,12 +3697,21 @@ ${structure}
                     }
                 },
                 triggerImageUpload(blockKey) {
+                    this.activeIdeaColumnIndex = null;
                     this.saveBlockSelection(blockKey);
                     const input = document.getElementById('globalBlockImageInput');
                     if (input) {
                         input.value = '';
                         input.click();
                     }
+                },
+                triggerIdeaColumnImageUpload(index, blockKey) {
+                    this.activeIdeaColumnIndex = index;
+                    this.activeImageBlockKey = blockKey;
+                    const sel = window.getSelection();
+                    if (sel && sel.rangeCount > 0) this.savedBlockRange = sel.getRangeAt(0).cloneRange();
+                    const input = document.getElementById('globalBlockImageInput');
+                    if (input) { input.value = ''; input.click(); }
                 },
                 handleBlockImageSelected(e) {
                     const file = e.target.files[0];
@@ -3608,7 +3736,9 @@ ${structure}
                             ctx.drawImage(img, 0, 0, width, height);
                             const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
                             
-                            const blockEl = document.querySelector(`[data-block-key="${blockKey}"]`);
+                            const blockEl = this.activeIdeaColumnIndex !== null
+                                ? document.querySelector(`[data-idea-index="${this.activeIdeaColumnIndex}"][data-idea-block-key="${blockKey}"]`)
+                                : document.querySelector(`[data-block-key="${blockKey}"]`);
                             if (blockEl) {
                                 blockEl.focus();
                                 const sel = window.getSelection();
@@ -3644,8 +3774,15 @@ ${structure}
                                     .replace(/<\/div>\s*<br\s*\/?>/gi, '</div>')
                                     .replace(/(<br\s*\/?>\s*){2,}/gi, '<br>');
                                 
-                                this.currentPost.blocks[blockKey] = blockEl.innerHTML;
-                                this.saveData();
+                                if (this.activeIdeaColumnIndex !== null && this.currentPost.ideaLab && this.currentPost.ideaLab.variants[this.activeIdeaColumnIndex]) {
+                                    const variant = this.currentPost.ideaLab.variants[this.activeIdeaColumnIndex];
+                                    if (!variant.blocks) variant.blocks = {};
+                                    variant.blocks[blockKey] = blockEl.innerHTML;
+                                    this.saveIdeaColumn(this.activeIdeaColumnIndex);
+                                } else {
+                                    this.currentPost.blocks[blockKey] = blockEl.innerHTML;
+                                    this.saveData();
+                                }
                             }
                             
                             this.$nextTick(() => {
