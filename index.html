@@ -72,8 +72,10 @@
             pointer-events: none;
             display: block;
         }
-        /* Mobile edge-to-edge layout: draw the app behind the iPhone notch
-           and all the way to the bottom edge. No safe-area content insets. */
+        /* Mobile layout follows the Habits Tracker: fixed header at the top,
+           page content starts below its 48px control row (pt-14), with no
+           safe-area offset added to the whole page. The background remains
+           edge-to-edge behind the iPhone status and home-indicator areas. */
         @media (max-width: 767px) {
             html, body {
                 width: 100%; height: 100%; min-height: 100dvh !important;
@@ -99,20 +101,21 @@
             body > main.screen-scrollable {
                 overflow-y: auto !important;
                 padding: 0 !important;
+                padding-bottom: 24px !important;
                 overscroll-behavior-y: contain;
             }
             body > main > div:first-child {
-                padding-top: 0 !important;
-                padding-bottom: 0 !important;
+                padding-top: 56px !important;
+                padding-bottom: 24px !important;
             }
             body > main.screen-platforms > div:first-child {
                 min-height: 100dvh;
-                padding-top: 0 !important;
-                padding-bottom: 0 !important;
+                padding-top: 56px !important;
+                padding-bottom: 16px !important;
             }
             .format-manager-fullscreen {
-                padding-top: 0 !important;
-                padding-bottom: 0 !important;
+                padding-top: 12px !important;
+                padding-bottom: 12px !important;
                 padding-left: 14px; padding-right: 14px;
                 overscroll-behavior: contain;
             }
@@ -129,14 +132,14 @@
             }
             #openPostModal > .flex-1 {
                 min-height: 0;
-                padding-top: 0 !important;
-                padding-bottom: 0 !important;
+                padding-top: 60px !important;
+                padding-bottom: 24px !important;
                 -webkit-overflow-scrolling: touch;
                 overscroll-behavior-y: contain;
             }
             #openPostModal .post-editor-shell {
                 padding-top: 0 !important;
-                padding-bottom: 0 !important;
+                padding-bottom: 24px !important;
             }
         }
         /* Desktop post editor: use the available viewport; keep mobile sizing unchanged. */
