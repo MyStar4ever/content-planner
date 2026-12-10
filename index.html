@@ -53,6 +53,20 @@
             pointer-events: none;
             display: block;
         }
+        /* Desktop post editor: use the available viewport; keep mobile sizing unchanged. */
+        @media (min-width: 768px) {
+            #openPostModal > .flex-1 {
+                padding-left: clamp(20px, 3vw, 56px) !important;
+                padding-right: clamp(20px, 3vw, 56px) !important;
+            }
+            #openPostModal .post-editor-shell {
+                width: 100%;
+                max-width: none !important;
+                margin-left: 0 !important;
+                margin-right: 0 !important;
+                padding-bottom: 48px;
+            }
+        }
     </style>
 </head>
 <body class="h-screen overflow-hidden bg-black text-white font-sans antialiased" x-data="contentPlannerApp()" x-init="initApp()">
@@ -808,12 +822,12 @@
         </div>
 
         <div class="flex-1 overflow-y-auto px-4" style="padding-top: 60px;">
-            <div class="max-w-md mx-auto space-y-5 pb-20">
+            <div class="post-editor-shell max-w-md mx-auto space-y-5 pb-20">
                 
                 <!-- Post Title & Format Selector -->
                 <div class="space-y-3">
                     <!-- Marketing Insights (Added) -->
-                    <div class="p-3 rounded-2xl bg-[#161b22] border border-[#30363d] space-y-3">
+                    <div x-show="!ideaCompareMode" class="p-3 rounded-2xl bg-[#161b22] border border-[#30363d] space-y-3">
                         <div class="grid grid-cols-2 gap-2">
                             <div>
                                 <label class="text-[10px] text-zinc-500 font-bold uppercase">Сегмент ЦА</label>
@@ -902,7 +916,7 @@
                         <div class="flex items-center justify-between">
                             <label class="text-xs text-zinc-400 font-medium">Идеи (стопка)</label>
                             <div class="flex items-center space-x-2">
-                                <button type="button" @click="ideaCompareMode = !ideaCompareMode; $nextTick(() => { if (window.lucide) lucide.createIcons(); })" class="px-2 py-1.5 rounded-lg bg-[#0d1117] border border-[#30363d] text-[10px] text-zinc-300 hover:text-white" :title="ideaCompareMode ? 'Обычный вид' : 'Горизонтальная лента'">
+                                <button type="button" @click="toggleIdeaCompareMode()" class="px-2 py-1.5 rounded-lg bg-[#0d1117] border border-[#30363d] text-[10px] text-zinc-300 hover:text-white" :title="ideaCompareMode ? 'Обычный вид' : 'Горизонтальная лента'">
                                     <span x-text="ideaCompareMode ? 'Обычный вид' : 'В ряд'"></span>
                                 </button>
                                 <template x-if="ideaCompareMode">
@@ -922,10 +936,10 @@
                         </div>
 
                         <!-- Vertical Stack of Idea Boxes -->
-                        <div class="space-y-2.5 mt-2" x-show="!ideaCompareMode">
+                        <div class="space-y-3 mt-2 w-full flex flex-col items-stretch" x-show="!ideaCompareMode">
                             <template x-for="(v, idx) in (currentPost.ideaLab && currentPost.ideaLab.variants ? currentPost.ideaLab.variants : [])" :key="idx">
                                 <div @click="switchIdeaVariant(idx)"
-                                     class="p-3 rounded-2xl border transition cursor-pointer space-y-2"
+                                     class="idea-stack-item w-full min-h-[112px] p-3 rounded-2xl border transition cursor-pointer space-y-2 flex flex-col justify-between"
                                      :class="(currentPost.ideaLab.selectedIndex === idx) ? 'bg-[#161b22] border-zinc-500 shadow-lg' : 'bg-[#0d1117] border-[#30363d] hover:border-zinc-600'">
                                     
                                     <div class="flex items-center justify-between">
@@ -946,7 +960,7 @@
                                               @input="if(currentPost.ideaLab.selectedIndex === idx) currentPost.title = v.title; autoResize($el); debouncedSave()"
                                               @focus="switchIdeaVariant(idx)"
                                               placeholder="О чем этот пост..." 
-                                              class="w-full px-3 py-2.5 rounded-xl bg-transparent text-white text-xs border border-[#30363d] focus:border-zinc-500 outline-none resize-none overflow-hidden"></textarea>
+                                              class="w-full min-h-[44px] px-3 py-2.5 rounded-xl bg-transparent text-white text-xs border border-[#30363d] focus:border-zinc-500 outline-none resize-none overflow-hidden"></textarea>
                                 </div>
                             </template>
                         </div>
@@ -1027,46 +1041,113 @@
                     </template>
                 </div>
 
-                <!-- HORIZONTAL IDEA COMPARISON: independent editable columns -->
+                <!-- HORIZONTAL IDEA COMPARISON: each idea owns its audience context, format, blocks and preview -->
                 <div x-show="ideaCompareMode" x-cloak class="pt-2">
-                    <div class="overflow-x-auto overflow-y-hidden pb-3 -mx-4 px-4" style="-webkit-overflow-scrolling: touch;">
-                        <div class="flex items-start gap-3" style="width: max-content;">
+                    <div class="overflow-x-auto overflow-y-hidden pb-3 -mx-4 px-4" style="-webkit-overflow-scrolling: touch; overscroll-behavior-x: contain;">
+                        <div class="flex items-start gap-4" style="width: max-content;">
                             <template x-for="(v, idx) in (currentPost.ideaLab && currentPost.ideaLab.variants ? currentPost.ideaLab.variants : [])" :key="idx">
-                                <section class="shrink-0 rounded-2xl border border-[#30363d] bg-[#0d1117] p-3 space-y-3" :style="'width:' + Math.max(240, Math.min(720, Number(ideaColumnWidth) || 360)) + 'px'">
+                                <section class="shrink-0 space-y-3" :style="'width:' + Math.max(240, Math.min(720, Number(ideaColumnWidth) || 360)) + 'px'">
                                     <div class="flex items-center justify-between">
                                         <span class="text-[10px] font-bold uppercase text-zinc-300" x-text="'Идея №' + (idx + 1)"></span>
-                                        <button type="button" @click="removeIdeaVariant(idx, $event)" x-show="currentPost.ideaLab.variants.length > 1" class="p-1 text-zinc-500 hover:text-red-400" title="Удалить идею"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                                        <button type="button" @click="removeIdeaVariant(idx, $event)" x-show="currentPost.ideaLab.variants.length > 1" class="p-1 text-zinc-500 hover:text-red-400" title="Удалить идею">
+                                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                        </button>
                                     </div>
-                                    <textarea x-model="v.title" @input="saveIdeaColumn(idx)" placeholder="О чем этот пост..." class="w-full px-3 py-2.5 rounded-xl bg-transparent text-white text-xs border border-[#30363d] outline-none resize-none overflow-hidden"></textarea>
+
+                                    <!-- Audience context belongs to this idea -->
+                                    <div class="p-3 rounded-2xl bg-[#161b22] border border-[#30363d] space-y-3">
+                                        <div class="grid grid-cols-2 gap-2">
+                                            <div>
+                                                <label class="text-[10px] text-zinc-500 font-bold uppercase">Сегмент ЦА</label>
+                                                <select x-model="v.targetSegmentId" @change="v.targetAvatarId = ''; v.selectedInsights = []; saveIdeaColumn(idx)" class="w-full mt-1 px-2 py-2 rounded-lg bg-transparent text-white text-[11px] border border-[#30363d] outline-none">
+                                                    <option value="">Выберите сегмент...</option>
+                                                    <template x-for="s in segments" :key="s.id"><option :value="s.id" x-text="s.name"></option></template>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label class="text-[10px] text-zinc-500 font-bold uppercase">Аватар</label>
+                                                <select x-model="v.targetAvatarId" @change="v.selectedInsights = []; saveIdeaColumn(idx)" class="w-full mt-1 px-2 py-2 rounded-lg bg-transparent text-white text-[11px] border border-[#30363d] outline-none">
+                                                    <option value="">Выберите аватара...</option>
+                                                    <template x-for="a in getAvatarsBySegment(v.targetSegmentId)" :key="a.id"><option :value="a.id" x-text="a.name"></option></template>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div class="space-y-2">
+                                            <label class="text-[10px] text-zinc-500 font-bold uppercase">Боли / Потребности / Цитаты аватара</label>
+                                            <template x-if="!v.targetAvatarId">
+                                                <div class="text-[11px] text-zinc-500 italic p-2 rounded-lg bg-transparent border border-[#30363d]">Сначала выберите сегмент и аватара выше.</div>
+                                            </template>
+                                            <template x-if="v.targetAvatarId">
+                                                <div class="flex flex-wrap gap-1.5 p-2 rounded-xl border border-[#30363d] max-h-48 overflow-y-auto">
+                                                    <template x-for="ins in getAvatarInsightsListForId(v.targetAvatarId)" :key="ins.full">
+                                                        <button type="button" @click="if (!Array.isArray(v.selectedInsights)) v.selectedInsights = []; const i = v.selectedInsights.indexOf(ins.full); if (i > -1) v.selectedInsights.splice(i, 1); else v.selectedInsights.push(ins.full); saveIdeaColumn(idx)"
+                                                            class="px-2 py-1 rounded-lg text-[11px] font-medium transition text-left border cursor-pointer select-none"
+                                                            :class="Array.isArray(v.selectedInsights) && v.selectedInsights.includes(ins.full) ? 'bg-zinc-200 text-black border-zinc-200 font-bold' : 'bg-transparent text-zinc-300 border-[#30363d] hover:text-white'"
+                                                            x-text="'[' + ins.category + '] ' + ins.text"></button>
+                                                    </template>
+                                                    <template x-if="getAvatarInsightsListForId(v.targetAvatarId).length === 0">
+                                                        <div class="text-[11px] text-zinc-500 italic py-1 text-center w-full">У этого аватара пока нет заполненных инсайтов.</div>
+                                                    </template>
+                                                </div>
+                                            </template>
+                                            <textarea x-model="v.targetInsight" @input="saveIdeaColumn(idx)" placeholder="Или введите свой инсайт..." class="w-full min-h-[44px] px-2 py-2 rounded-lg bg-transparent text-white text-[11px] border border-[#30363d] outline-none resize-y"></textarea>
+                                        </div>
+                                    </div>
+
+                                    <textarea x-model="v.title" @input="saveIdeaColumn(idx)" placeholder="О чем этот пост..." class="w-full min-h-[44px] px-3 py-2.5 rounded-xl bg-transparent text-white text-xs border border-[#30363d] outline-none resize-y"></textarea>
+
                                     <div>
                                         <label class="text-[10px] text-zinc-500 font-bold uppercase">Формат</label>
                                         <select x-model="v.formatId" @change="saveIdeaColumn(idx)" class="w-full mt-1 px-2 py-2 rounded-lg bg-transparent text-white text-xs border border-[#30363d] outline-none">
                                             <template x-for="fmt in formats" :key="fmt.id"><option :value="fmt.id" x-text="fmt.name"></option></template>
                                         </select>
                                     </div>
+
                                     <div class="space-y-3">
                                         <template x-for="blockDef in getFormatBlocks(v.formatId)" :key="blockDef.key">
                                             <div class="space-y-1">
                                                 <div class="flex items-center justify-between px-1">
-                                                    <label class="text-[11px] font-bold text-zinc-300" x-text="blockDef.label"></label>
-                                                    <div class="flex items-center gap-2">
+                                                    <div class="flex items-center gap-1.5">
+                                                        <label class="text-[11px] font-bold text-zinc-300" x-text="blockDef.label"></label>
                                                         <span class="text-[10px] text-zinc-500" x-text="formatWordCountInfo(v.blocks && v.blocks[blockDef.key] || '')"></span>
-                                                        <button type="button" @click="triggerIdeaColumnImageUpload(idx, blockDef.key)" class="p-1 text-zinc-500 hover:text-white" title="Добавить изображение"><i data-lucide="image" class="w-3.5 h-3.5"></i></button>
+                                                    </div>
+                                                    <div class="relative" x-data="{ openMenu: false }" @click.away="openMenu = false">
+                                                        <button type="button" @click="openMenu = !openMenu" class="p-1 text-zinc-400 hover:text-white transition flex items-center justify-center" title="Добавить...">
+                                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                                                        </button>
+                                                        <div x-show="openMenu" x-cloak class="absolute right-0 mt-1 w-48 bg-[#1c1c1e] border border-[#30363d] rounded-xl shadow-2xl p-1 z-50">
+                                                            <button type="button" @click="triggerIdeaColumnImageUpload(idx, blockDef.key); openMenu = false" class="w-full text-left px-3 py-2 rounded-lg text-xs text-zinc-300 hover:bg-[#21262d] hover:text-white flex items-center gap-2">
+                                                                <i data-lucide="image" class="w-4 h-4 text-zinc-400"></i><span>Добавить изображение</span>
+                                                            </button>
+                                                        </div>
                                                     </div>
                                                 </div>
-                                                <div contenteditable="true" :data-idea-index="idx" :data-idea-block-key="blockDef.key" :data-idea-editor="'idea-' + idx + '-' + blockDef.key" x-init="$el.innerHTML = (v.blocks && v.blocks[blockDef.key]) || ''" @input="if (!v.blocks) v.blocks = {}; v.blocks[blockDef.key] = $el.innerHTML; saveIdeaColumn(idx)" @blur="if (!v.blocks) v.blocks = {}; v.blocks[blockDef.key] = $el.innerHTML; saveIdeaColumn(idx)" class="w-full min-h-[90px] px-3 py-3 rounded-xl bg-transparent text-white text-xs border border-[#30363d] focus:border-zinc-500 outline-none overflow-y-auto" :aria-label="blockDef.label"></div>
+                                                <div contenteditable="true" :data-idea-index="idx" :data-idea-block-key="blockDef.key" :data-idea-editor="'idea-' + idx + '-' + blockDef.key"
+                                                    x-init="$el.innerHTML = (v.blocks && v.blocks[blockDef.key]) || ''"
+                                                    @input="if (!v.blocks) v.blocks = {}; v.blocks[blockDef.key] = $el.innerHTML; saveIdeaColumn(idx)"
+                                                    @blur="if (!v.blocks) v.blocks = {}; v.blocks[blockDef.key] = $el.innerHTML; saveIdeaColumn(idx)"
+                                                    class="w-full min-h-[90px] px-3 py-3 rounded-xl bg-transparent text-white text-xs border border-[#30363d] focus:border-zinc-500 outline-none overflow-y-auto" :aria-label="blockDef.label"></div>
                                             </div>
                                         </template>
                                     </div>
+
+                                    <!-- Preview for this idea -->
+                                    <div class="space-y-2 pt-2 border-t border-[#21262d]">
+                                        <div class="flex items-center justify-between">
+                                            <span class="text-xs font-bold text-white">Preview</span>
+                                            <button type="button" @click="navigator.clipboard.writeText(getStitchedPostText({title: v.title, formatId: v.formatId, blocks: v.blocks || {}}))" class="p-1.5 text-zinc-400 hover:text-white" title="Копировать превью"><i data-lucide="copy" class="w-4 h-4"></i></button>
+                                        </div>
+                                        <div class="text-xs text-zinc-300 whitespace-pre-wrap font-sans" x-text="getStitchedPostText({title: v.title, formatId: v.formatId, blocks: v.blocks || {}}) || 'Здесь появится готовый текст поста...'"></div>
+                                    </div>
                                 </section>
                             </template>
-                            <button type="button" @click="addNewIdeaVariant()" class="shrink-0 self-stretch min-h-32 px-4 rounded-2xl border border-dashed border-[#454b54] text-zinc-400 hover:text-white hover:border-zinc-400 text-xs" title="Добавить идею">+ Добавить идею</button>
+                            <button type="button" @click="addNewIdeaVariant()" class="shrink-0 self-stretch min-h-32 px-4 text-zinc-400 hover:text-white text-xs" title="Добавить идею">+ Добавить идею</button>
                         </div>
                     </div>
                 </div>
 
                 <!-- LIVE PREVIEW & COPY BUTTON -->
-                <div class="space-y-2 pt-2 border-t border-[#21262d]" x-data="{ copied: false }">
+                <div x-show="!ideaCompareMode" class="space-y-2 pt-2 border-t border-[#21262d]" x-data="{ copied: false }">
                     <div class="flex items-center justify-between">
                         <div class="flex items-center space-x-1.5">
                             <span class="text-xs font-bold text-white">Preview</span>
@@ -1330,7 +1411,7 @@
                         <div>
                             <label class="text-xs text-zinc-400 font-medium flex items-center space-x-1.5 pb-1">
                                 <i data-lucide="database" class="w-3.5 h-3.5 text-zinc-400"></i>
-                                <span>Gist ID (необязательно)</span>
+                                <span>Gist ID (необязательно — найдётся автоматически)</span>
                             </label>
                             <input type="text" x-model="gistId" placeholder="ID..." class="w-full px-3 py-2.5 rounded-xl bg-[#0d1117] text-white text-xs border border-[#30363d] focus:border-zinc-500 outline-none">
                         </div>
@@ -1879,8 +1960,12 @@
                 },
 
                 getAvatarInsightsList() {
-                    if (!this.currentPost.targetAvatarId) return [];
-                    const a = this.avatars.find(x => x.id === this.currentPost.targetAvatarId);
+                    return this.getAvatarInsightsListForId(this.currentPost.targetAvatarId);
+                },
+
+                getAvatarInsightsListForId(avatarId) {
+                    if (!avatarId) return [];
+                    const a = this.avatars.find(x => String(x.id) === String(avatarId));
                     if (!a) return [];
                     let list = [];
                     ['pains', 'needs', 'fears', 'objections', 'triggers', 'quotes'].forEach(key => {
@@ -2168,6 +2253,25 @@
                     return fmt && Array.isArray(fmt.blocks) ? fmt.blocks : [];
                 },
 
+                toggleIdeaCompareMode() {
+                    const variants = this.currentPost?.ideaLab?.variants || [];
+                    const idx = Math.max(0, this.currentPost?.ideaLab?.selectedIndex || 0);
+                    const active = variants[idx];
+                    if (active && !this.ideaCompareMode) {
+                        active.title = this.currentPost.title || '';
+                        active.formatId = this.currentPost.formatId || '';
+                        active.blocks = JSON.parse(JSON.stringify(this.currentPost.blocks || {}));
+                        active.blockImages = JSON.parse(JSON.stringify(this.currentPost.blockImages || {}));
+                        active.targetSegmentId = this.currentPost.targetSegmentId || '';
+                        active.targetAvatarId = this.currentPost.targetAvatarId || '';
+                        active.targetInsight = this.currentPost.targetInsight || '';
+                        active.selectedInsights = JSON.parse(JSON.stringify(this.currentPost.selectedInsights || []));
+                    }
+                    this.ideaCompareMode = !this.ideaCompareMode;
+                    this.savePostInternal();
+                    this.$nextTick(() => { if (window.lucide) lucide.createIcons(); });
+                },
+
                 saveIdeaColumn(index) {
                     const variants = this.currentPost?.ideaLab?.variants;
                     if (!Array.isArray(variants) || !variants[index]) return;
@@ -2177,6 +2281,11 @@
                         this.currentPost.title = v.title || '';
                         this.currentPost.formatId = v.formatId || '';
                         this.currentPost.blocks = JSON.parse(JSON.stringify(v.blocks));
+                        this.currentPost.blockImages = JSON.parse(JSON.stringify(v.blockImages || {}));
+                        this.currentPost.targetSegmentId = v.targetSegmentId || '';
+                        this.currentPost.targetAvatarId = v.targetAvatarId || '';
+                        this.currentPost.targetInsight = v.targetInsight || '';
+                        this.currentPost.selectedInsights = JSON.parse(JSON.stringify(v.selectedInsights || []));
                     }
                     this.savePostInternal();
                 },
@@ -3595,7 +3704,23 @@ ${structure}
 
                         let previousRemoteText = null;
                         if (this.gistId) {
-                            const getRes = await fetch(`https://api.github.com/gists/${encodeURIComponent(this.gistId)}?t=${Date.now()}`, { headers, cache: 'no-store' });
+                            let getRes = await fetch(`https://api.github.com/gists/${encodeURIComponent(this.gistId)}?t=${Date.now()}`, { headers, cache: 'no-store' });
+                            // A device can retain an obsolete local Gist ID. Recover by locating the named data Gist.
+                            if (getRes.status === 404) {
+                                let recovered = null;
+                                for (let page = 1; page <= 10; page++) {
+                                    const listRes = await fetch(`https://api.github.com/gists?per_page=100&page=${page}`, { headers });
+                                    if (!listRes.ok) throw new Error(await readError(listRes));
+                                    const list = await listRes.json();
+                                    if (!Array.isArray(list)) throw new Error('GitHub вернул некорректный список Gist при восстановлении ID');
+                                    recovered = list.find(g => g.description === 'ContentPlannerData' && g.files && g.files['content_plan.json']);
+                                    if (recovered || list.length < 100) break;
+                                }
+                                if (!recovered) throw new Error('Сохранённый Gist ID не найден (404), а другой Gist ContentPlannerData не обнаружен. Проверьте доступ Token.');
+                                this.gistId = recovered.id;
+                                if (!this.safeSetStorage('cp_gist_id', this.gistId)) throw new Error('Gist найден, но не удалось сохранить его ID на этом устройстве');
+                                getRes = await fetch(`https://api.github.com/gists/${encodeURIComponent(this.gistId)}?t=${Date.now()}`, { headers, cache: 'no-store' });
+                            }
                             if (!getRes.ok) throw new Error(await readError(getRes));
                             const gistData = await getRes.json();
                             const file = gistData.files && gistData.files['content_plan.json'];
