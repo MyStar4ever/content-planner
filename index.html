@@ -1777,31 +1777,7 @@
                     { id: 'tg', name: 'Telegram', desc: 'Экспертный канал и лонгриды', color: '#0ea5e9', icon: '✈️' }
                 ],
 
-                formats: [
-                    {
-                        id: 'reels_classic',
-                        name: 'Reels / Shorts (Хук + Мясо + CTA)',
-                        color: '#ef4444',
-                        blocks: [
-                            { key: 'hook', label: 'Хук (0-3 сек)', placeholder: 'Захватывающее внимание первое предложение...' },
-                            { key: 'promise', label: 'Обещание / Проблема', placeholder: 'Какую боль решаем или что докажем...' },
-                            { key: 'meat', label: 'Суть / Решение', placeholder: 'Основной полезный контент...' },
-                            { key: 'cta', label: 'Призыв к действию (CTA)', placeholder: 'Подпишись, напиши слово в коммент...' }
-                        ]
-                    },
-                    {
-                        id: 'expert_post',
-                        name: 'Экспертный пост / Лонгрид',
-                        color: '#10b981',
-                        blocks: [
-                            { key: 'title_block', label: 'Заголовок', placeholder: 'Интригующий заголовок...' },
-                            { key: 'situation', label: 'Ситуация / Кейс', placeholder: 'С чем столкнулся клиент или я...' },
-                            { key: 'analysis', label: 'Разбор / Ошибка', placeholder: 'Почему так происходит...' },
-                            { key: 'conclusion', label: 'Вывод и Инсайт', placeholder: 'Главная мысль...' },
-                            { key: 'cta', label: 'Дискуссия / CTA', placeholder: 'А как у вас?' }
-                        ]
-                    }
-                ],
+                formats: [], // Только пользовательские форматы; никаких встроенных шаблонов
 
                 posts: [], // { id, platformId, formatId, title, blocks: {}, scheduledDate, status: 'idea'|'published', results: {views, likes, leads}, createdAt }
                 deletedRecords: [], // tombstones replicated between devices to prevent deleted records reappearing
@@ -2386,37 +2362,10 @@
                     if (savedFormats) { 
                         try { 
                             const parsed = JSON.parse(savedFormats);
-                            if (Array.isArray(parsed) && parsed.length > 0) {
-                                this.formats = parsed;
+                            if (Array.isArray(parsed)) {
+                                this.formats = parsed.filter(x => x && !['reels_classic','expert_post'].includes(String(x.id)));
                             }
                         } catch(e){} 
-                    }
-                    if (!Array.isArray(this.formats) || this.formats.length === 0) {
-                        this.formats = [
-                            {
-                                id: 'reels_classic',
-                                name: 'Reels / Shorts (Хук + Мясо + CTA)',
-                                color: '#ef4444',
-                                blocks: [
-                                    { key: 'hook', label: 'Хук (0-3 сек)', placeholder: 'Захватывающее внимание первое предложение...' },
-                                    { key: 'promise', label: 'Обещание / Проблема', placeholder: 'Какую боль решаем или что докажем...' },
-                                    { key: 'meat', label: 'Суть / Решение', placeholder: 'Основной полезный контент...' },
-                                    { key: 'cta', label: 'Призыв к действию (CTA)', placeholder: 'Подпишись, напиши слово в коммент...' }
-                                ]
-                            },
-                            {
-                                id: 'expert_post',
-                                name: 'Экспертный пост / Лонгрид',
-                                color: '#10b981',
-                                blocks: [
-                                    { key: 'title_block', label: 'Заголовок', placeholder: 'Интригующий заголовок...' },
-                                    { key: 'situation', label: 'Ситуация / Кейс', placeholder: 'С чем столкнулся клиент или я...' },
-                                    { key: 'analysis', label: 'Разбор / Ошибка', placeholder: 'Почему так происходит...' },
-                                    { key: 'conclusion', label: 'Вывод и Инсайт', placeholder: 'Главная мысль...' },
-                                    { key: 'cta', label: 'Дискуссия / CTA', placeholder: 'А как у вас?' }
-                                ]
-                            }
-                        ];
                     }
 
                     const savedPosts = this.safeGetStorage('cp_posts_v1');
@@ -2473,8 +2422,13 @@
                     });
                 },
 
-                saveData() {
+                    saveData() {
                     try {
+                        // Keep the previous local state as a recovery snapshot before each write.
+                        const backupKeys = ['cp_platforms_v1','cp_formats_v1','cp_posts_v1','cp_deleted_records_v1','cp_mkt_product_v1','cp_mkt_segments_v1','cp_mkt_avatars_v1','cp_mkt_observations_v1'];
+                        const previousSnapshot = {};
+                        backupKeys.forEach(key => { const value = this.safeGetStorage(key); if (value !== null) previousSnapshot[key] = value; });
+                        if (Object.keys(previousSnapshot).length) this.safeSetStorage('cp_local_backup_v1', JSON.stringify({ savedAt: new Date().toISOString(), data: previousSnapshot }));
                         const entries = [
                             ['cp_platforms_v1', JSON.stringify(this.platforms)],
                             ['cp_formats_v1', JSON.stringify(this.formats)],
@@ -3694,6 +3648,30 @@ ${structure}
                         try { body = await res.text(); } catch (_) {}
                         return `GitHub ${res.status} ${res.statusText || ''}: ${body.slice(0, 500)}`;
                     };
+                    const mergeObjectsPreservingFields = (local, remote, preferRemote = false) => {
+                        if (Array.isArray(local) && Array.isArray(remote)) {
+                            // Arrays inside a record (avatar pains/needs/fears etc.) are unioned without dropping either side.
+                            const out = local.slice();
+                            remote.forEach(value => {
+                                const key = (value && typeof value === 'object' && value.id != null) ? 'id:' + value.id : null;
+                                if (key) {
+                                    const i = out.findIndex(x => x && typeof x === 'object' && 'id:' + x.id === key);
+                                    if (i >= 0) out[i] = mergeObjectsPreservingFields(out[i], value, preferRemote); else out.push(value);
+                                } else if (!out.some(x => JSON.stringify(x) === JSON.stringify(value))) out.push(value);
+                            });
+                            return out;
+                        }
+                        if (local && remote && typeof local === 'object' && typeof remote === 'object' && !Array.isArray(local) && !Array.isArray(remote)) {
+                            const out = { ...local };
+                            Object.keys(remote).forEach(key => {
+                                if (!(key in out)) out[key] = remote[key];
+                                else out[key] = mergeObjectsPreservingFields(out[key], remote[key], preferRemote);
+                            });
+                            return out;
+                        }
+                        // Conflicting primitive values: timestamp decides only when both records carry a timestamp.
+                        return preferRemote ? remote : local;
+                    };
                     const mergeById = (localItems, remoteItems) => {
                         const map = new Map();
                         (Array.isArray(localItems) ? localItems : []).forEach(item => {
@@ -3706,8 +3684,8 @@ ${structure}
                             const local = map.get(key);
                             const localTime = Date.parse(local.updatedAt || local.createdAt || 0) || 0;
                             const remoteTime = Date.parse(remote.updatedAt || remote.createdAt || 0) || 0;
-                            // If no trustworthy timestamp exists, keep local and never silently replace it.
-                            if (remoteTime > localTime) map.set(key, { ...local, ...remote });
+                            if (remoteTime > localTime) map.set(key, mergeObjectsPreservingFields(local, remote, true));
+                            else map.set(key, mergeObjectsPreservingFields(remote, local, true));
                         });
                         return Array.from(map.values());
                     };
@@ -3778,7 +3756,7 @@ ${structure}
                             const isDeleted = (type, item) => this.deletedRecords.some(t => t.type === type && String(t.id) === String(item.id));
                             this.posts = mergeById(this.posts, remoteContent.posts).filter(x => !isDeleted('post', x)).sort((a,b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
                             this.platforms = mergeById(this.platforms, remoteContent.platforms);
-                            this.formats = mergeById(this.formats, remoteContent.formats).filter(x => !isDeleted('format', x));
+                            this.formats = mergeById(this.formats, remoteContent.formats).filter(x => !isDeleted('format', x) && !['reels_classic','expert_post'].includes(String(x.id)));
                             this.segments = mergeById(this.segments, remoteContent.segments || []).filter(x => !isDeleted('segment', x));
                             this.avatars = mergeById(this.avatars, remoteContent.avatars || []).filter(x => !isDeleted('avatar', x));
                             this.observations = mergeById(this.observations, remoteContent.observations || []);
