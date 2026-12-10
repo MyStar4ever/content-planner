@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Content Planner & Studio</title>
     <!-- iOS Web App & Home Screen Support -->
-    <meta name="apple-mobile-web-app-capable" content="yes">\n    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="ContentPlanner">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%2339d353'/%3E%3Cpath d='M7 10h10M7 14h6' stroke='%23000' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
@@ -71,32 +72,67 @@
             pointer-events: none;
             display: block;
         }
-        /* Mobile layout mirrors the habits tracker: document scrolls beneath a fixed transparent header. */
+        /* Mobile safe-area layout: keep the platforms landing screen fixed,
+           while detail pages and the post editor scroll inside their own areas. */
         @media (max-width: 767px) {
-            html, body { min-height: 100dvh !important; height: auto !important; background: #000 !important; overflow-x: clip !important; overflow-y: auto !important; }
-            body { padding-top: 0 !important; }
+            html, body {
+                width: 100%; min-height: 100dvh !important; height: 100%;
+                background: #000 !important; overflow: hidden !important;
+            }
+            body { padding: 0 !important; }
+            body > header {
+                top: env(safe-area-inset-top) !important;
+                height: 48px !important;
+            }
             body > main {
-                position: relative !important;
-                inset: auto !important;
+                position: fixed !important;
+                inset: 0 !important;
                 min-height: 100dvh !important;
-                overflow: visible !important;
-                padding-top: 0 !important;
-                padding-bottom: 24px !important;
+                overflow-x: hidden !important;
                 -webkit-overflow-scrolling: touch;
             }
+            body > main.screen-platforms {
+                overflow: hidden !important;
+                padding-bottom: 0 !important;
+            }
+            body > main.screen-scrollable {
+                overflow-y: auto !important;
+                padding-bottom: calc(24px + env(safe-area-inset-bottom)) !important;
+                overscroll-behavior-y: contain;
+            }
             body > main > div:first-child {
-                padding-top: max(56px, env(safe-area-inset-top)) !important;
-                padding-bottom: max(24px, env(safe-area-inset-bottom)) !important;
+                padding-top: calc(60px + env(safe-area-inset-top)) !important;
+                padding-bottom: calc(24px + env(safe-area-inset-bottom)) !important;
+            }
+            body > main.screen-platforms > div:first-child {
+                min-height: 100dvh;
+                padding-top: calc(60px + env(safe-area-inset-top)) !important;
+                padding-bottom: 16px !important;
             }
             .format-manager-fullscreen {
-                padding-top: 12px;
-                padding-bottom: 12px;
-                padding-left: 14px;
-                padding-right: 14px;
+                padding-top: calc(12px + env(safe-area-inset-top));
+                padding-bottom: calc(12px + env(safe-area-inset-bottom));
+                padding-left: 14px; padding-right: 14px;
                 overscroll-behavior: contain;
             }
-            #openPostModal { height: 100dvh !important; min-height: 100dvh !important; }
-            #openPostModal > .flex-1 { min-height: 0; padding-top: max(48px, env(safe-area-inset-top)) !important; padding-bottom: env(safe-area-inset-bottom) !important; }
+            #openPostModal {
+                position: fixed !important; inset: 0 !important;
+                height: 100dvh !important; min-height: 100dvh !important;
+            }
+            #openPostModal > div:first-child {
+                top: env(safe-area-inset-top) !important;
+                height: 48px !important;
+            }
+            #openPostModal > .flex-1 {
+                min-height: 0;
+                padding-top: calc(60px + env(safe-area-inset-top)) !important;
+                padding-bottom: calc(32px + env(safe-area-inset-bottom)) !important;
+                -webkit-overflow-scrolling: touch;
+                overscroll-behavior-y: contain;
+            }
+            #openPostModal .post-editor-shell {
+                padding-bottom: calc(32px + env(safe-area-inset-bottom)) !important;
+            }
         }
         /* Desktop post editor: use the available viewport; keep mobile sizing unchanged. */
         @media (min-width: 768px) {
@@ -150,6 +186,7 @@
 
     <!-- Main ContentArea (Scrollable with Blur Mask) -->
     <main class="fixed inset-0 overflow-y-auto -webkit-overflow-scrolling-touch"
+          :class="currentScreen === 'platforms' ? 'screen-platforms' : 'screen-scrollable'"
           :style="window.innerWidth >= 768 ? 'padding-top: 48px; padding-bottom: 80px;' : ''">
         <div class="max-w-md mx-auto space-y-3 pb-28" :class="platformTab === 'calendar' ? 'px-1' : 'px-4'">
 
@@ -3147,6 +3184,7 @@
                 closePostModal() {
                     clearTimeout(this.saveTimeout);
                     clearTimeout(this._syncTimer);
+                    // Flush the latest editor state exactly once before closing.
                     this.savePostInternal();
                     this.saveData();
                     this.openPostModal = false;
@@ -3154,23 +3192,13 @@
                 },
 
                 savePost() {
-                    if (!this.currentPost.title.trim() && !this.currentPost.formatId) return;
-                    if (this.editingPostId) {
-                        const idx = this.posts.findIndex(p => p.id === this.editingPostId);
-                        if (idx !== -1) {
-                            this.posts[idx] = { ...this.posts[idx], ...this.currentPost, updatedAt: new Date().toISOString() };
-                        }
-                    } else {
-                        const newP = {
-                            id: 'post_' + Date.now(),
-                            ...this.currentPost,
-                            createdAt: new Date().toISOString(),
-                            updatedAt: new Date().toISOString()
-                        };
-                        this.posts.unshift(newP);
-                    }
+                    if (!this.currentPost || !String(this.currentPost.title || '').trim()) return;
+                    clearTimeout(this.saveTimeout);
+                    this.savePostInternal();
                     this.saveData();
-                    this.closePostModal();
+                    // Do not call another save from closePostModal.
+                    this.openPostModal = false;
+                    this.editingPostId = null;
                 },
 
                 deletePost(postId) {
