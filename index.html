@@ -73,16 +73,20 @@
         }
         /* Mobile layout mirrors the habits tracker: document scrolls beneath a fixed transparent header. */
         @media (max-width: 767px) {
-            html, body { min-height: 100dvh !important; height: auto !important; overflow-x: clip !important; overflow-y: auto !important; }
+            html, body { min-height: 100dvh !important; height: auto !important; background: #000 !important; overflow-x: clip !important; overflow-y: auto !important; }
             body { padding-top: 0 !important; }
             body > main {
                 position: relative !important;
                 inset: auto !important;
                 min-height: 100dvh !important;
                 overflow: visible !important;
-                padding-top: 56px !important;
-                padding-bottom: 80px !important;
+                padding-top: 0 !important;
+                padding-bottom: 24px !important;
                 -webkit-overflow-scrolling: touch;
+            }
+            body > main > div:first-child {
+                padding-top: max(56px, env(safe-area-inset-top)) !important;
+                padding-bottom: max(24px, env(safe-area-inset-bottom)) !important;
             }
             .format-manager-fullscreen {
                 padding-top: 12px;
@@ -92,7 +96,7 @@
                 overscroll-behavior: contain;
             }
             #openPostModal { height: 100dvh !important; min-height: 100dvh !important; }
-            #openPostModal > .flex-1 { min-height: 0; padding-top: 56px !important; padding-bottom: 0 !important; }
+            #openPostModal > .flex-1 { min-height: 0; padding-top: max(48px, env(safe-area-inset-top)) !important; padding-bottom: env(safe-area-inset-bottom) !important; }
         }
         /* Desktop post editor: use the available viewport; keep mobile sizing unchanged. */
         @media (min-width: 768px) {
@@ -2461,14 +2465,6 @@
 
                     if (this.githubToken) {
                         this.syncWithGist();
-                        this._remotePollTimer = setInterval(() => {
-                            if (document.visibilityState === 'visible' && !this._syncInFlight) this.syncWithGist();
-                        }, 120000);
-                        this._remoteRefreshHandler = () => {
-                            if (document.visibilityState === 'visible' && this.githubToken && !this._syncInFlight) this.syncWithGist();
-                        };
-                        document.addEventListener('visibilitychange', this._remoteRefreshHandler);
-                        window.addEventListener('focus', this._remoteRefreshHandler);
                     }
                     this.checkPostStatuses();
                     setInterval(() => {
@@ -2489,17 +2485,8 @@
 
                     saveData() {
                     try {
-                        // Keep the previous local state as a recovery snapshot before each write.
-                        const backupKeys = ['cp_platforms_v1','cp_formats_v1','cp_posts_v1','cp_deleted_records_v1','cp_mkt_product_v1','cp_mkt_segments_v1','cp_mkt_avatars_v1','cp_mkt_observations_v1'];
-                        const previousSnapshot = {};
-                        const lastBackupAt = Number(this.safeGetStorage('cp_local_backup_at_v1') || 0);
-                        if (Date.now() - lastBackupAt > 5 * 60 * 1000) {
-                            backupKeys.forEach(key => { const value = this.safeGetStorage(key); if (value !== null) previousSnapshot[key] = value; });
-                            if (Object.keys(previousSnapshot).length) {
-                                this.safeSetStorage('cp_local_backup_v1', JSON.stringify({ savedAt: new Date().toISOString(), data: previousSnapshot }));
-                                this.safeSetStorage('cp_local_backup_at_v1', String(Date.now()));
-                            }
-                        }
+                        // Local save must stay small and synchronous. Do not duplicate the entire
+                        // planner into localStorage on a timer: this can exceed quota and stall typing.
                         const entries = [
                             ['cp_platforms_v1', JSON.stringify(this.platforms)],
                             ['cp_formats_v1', JSON.stringify(this.formats)],
@@ -2540,8 +2527,8 @@
                         return;
                     }
                     const lastStarted = Number(this._lastSyncStartedAt || 0);
-                    const waitForSpacing = Math.max(0, 60000 - (Date.now() - lastStarted));
-                    this._syncTimer = setTimeout(() => this.syncWithGist(), Math.max(20000, waitForSpacing));
+                    const waitForSpacing = Math.max(0, 5 * 60 * 1000 - (Date.now() - lastStarted));
+                    this._syncTimer = setTimeout(() => this.syncWithGist(), Math.max(30000, waitForSpacing));
                 },
 
                 buildMarketingContext() {
@@ -3730,29 +3717,27 @@ ${structure}
                 },
 
                 async syncWithGist() {
-                    if (Number(this._syncBlockedUntil || 0) > Date.now()) {
-                        this.syncStatus = 'error';
-                        this.syncErrorMessage = 'GitHub временно ограничил запросы. Следующая попытка после ' + new Date(this._syncBlockedUntil).toLocaleTimeString();
-                        return;
-                    }
-                    const lastStarted = Number(this._lastSyncStartedAt || 0);
-                    const spacing = 60000 - (Date.now() - lastStarted);
-                    if (spacing > 0) {
-                        clearTimeout(this._syncTimer);
-                        this._syncTimer = setTimeout(() => this.syncWithGist(), spacing);
-                        return;
-                    }
-                    this._lastSyncStartedAt = Date.now();
                     if (!this.githubToken) {
                         this.syncStatus = 'local';
                         this.syncErrorMessage = 'GitHub Token не указан';
                         return;
                     }
-                    if (this._syncInFlight) {
-                        this._syncRequested = true;
+                    if (Number(this._syncBlockedUntil || 0) > Date.now()) {
+                        this.syncStatus = 'error';
+                        this.syncErrorMessage = 'GitHub временно ограничил запросы до ' + new Date(this._syncBlockedUntil).toLocaleTimeString();
                         return;
                     }
+                    if (this._syncInFlight) { this._syncRequested = true; return; }
+                    const lastStarted = Number(this._lastSyncStartedAt || 0);
+                    const wait = 5 * 60 * 1000 - (Date.now() - lastStarted);
+                    if (wait > 0) {
+                        clearTimeout(this._syncTimer);
+                        this._syncTimer = setTimeout(() => this.syncWithGist(), wait);
+                        return;
+                    }
+
                     this._syncInFlight = true;
+                    this._lastSyncStartedAt = Date.now();
                     this.syncStatus = 'syncing';
                     this.syncErrorMessage = '';
 
@@ -3765,195 +3750,189 @@ ${structure}
                         let body = '';
                         try { body = await res.text(); } catch (_) {}
                         if (res.status === 403 && (/rate limit exceeded|secondary rate limit/i.test(body))) {
-                            const resetHeader = Number(res.headers.get('X-RateLimit-Reset') || 0);
-                            const retryAfter = Number(res.headers.get('Retry-After') || 0);
-                            const until = resetHeader ? resetHeader * 1000 : (retryAfter ? Date.now() + retryAfter * 1000 : Date.now() + 60 * 60 * 1000);
-                            this._syncBlockedUntil = until;
-                            return `GitHub ограничил частоту запросов. Автоповторы остановлены до ${new Date(until).toLocaleTimeString()}, чтобы не усугублять блокировку.`;
+                            const reset = Number(res.headers.get('X-RateLimit-Reset') || 0);
+                            const retry = Number(res.headers.get('Retry-After') || 0);
+                            this._syncBlockedUntil = reset ? reset * 1000 : (retry ? Date.now() + retry * 1000 : Date.now() + 60 * 60 * 1000);
+                            return `GitHub ограничил запросы до ${new Date(this._syncBlockedUntil).toLocaleTimeString()}. Локальные изменения сохранены.`;
                         }
-                        return `GitHub ${res.status} ${res.statusText || ''}: ${body.slice(0, 500)}`;
+                        return `GitHub ${res.status}: ${body.slice(0, 500)}`;
                     };
-                    const mergeObjectsPreservingFields = (local, remote, preferRemote = false) => {
-                        if (Array.isArray(local) && Array.isArray(remote)) {
-                            // Arrays inside a record (avatar pains/needs/fears etc.) are unioned without dropping either side.
-                            const out = local.slice();
-                            remote.forEach(value => {
-                                const key = (value && typeof value === 'object' && value.id != null) ? 'id:' + value.id : null;
-                                if (key) {
-                                    const i = out.findIndex(x => x && typeof x === 'object' && 'id:' + x.id === key);
-                                    if (i >= 0) out[i] = mergeObjectsPreservingFields(out[i], value, preferRemote); else out.push(value);
-                                } else if (!out.some(x => JSON.stringify(x) === JSON.stringify(value))) out.push(value);
-                            });
-                            return out;
+                    const readGistPayload = async (gistId) => {
+                        const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(gistId)}`, { headers, cache: 'no-store' });
+                        if (!res.ok) throw new Error(await readError(res));
+                        const gist = await res.json();
+                        const file = gist.files && gist.files['content_plan.json'];
+                        if (!file) return null;
+                        let raw = file.content;
+                        if (file.truncated && file.raw_url) {
+                            const rawRes = await fetch(file.raw_url, { cache: 'no-store' });
+                            if (!rawRes.ok) throw new Error('Не удалось скачать большой файл Gist: HTTP ' + rawRes.status);
+                            raw = await rawRes.text();
                         }
-                        if (local && remote && typeof local === 'object' && typeof remote === 'object' && !Array.isArray(local) && !Array.isArray(remote)) {
-                            const out = { ...local };
-                            Object.keys(remote).forEach(key => {
-                                if (!(key in out)) out[key] = remote[key];
-                                else out[key] = mergeObjectsPreservingFields(out[key], remote[key], preferRemote);
-                            });
-                            return out;
-                        }
-                        // Conflicting primitive values: timestamp decides only when both records carry a timestamp.
-                        return preferRemote ? remote : local;
+                        try { return JSON.parse(raw || ''); }
+                        catch (_) { throw new Error('В Gist ' + gistId + ' повреждён content_plan.json. Данные не перезаписаны.'); }
                     };
-                    const mergeById = (localItems, remoteItems) => {
+                    const mergeRecord = (a, b) => {
+                        if (!a) return b;
+                        if (!b) return a;
+                        const at = Date.parse(a.updatedAt || a.createdAt || 0) || 0;
+                        const bt = Date.parse(b.updatedAt || b.createdAt || 0) || 0;
+                        const newer = bt > at ? b : a;
+                        const older = bt > at ? a : b;
+                        const out = { ...older, ...newer };
+                        // Preserve fields omitted by one device; for lists, union values instead of dropping them.
+                        ['pains','needs','criteria','fears','objections','triggers','quotes'].forEach(k => {
+                            if (Array.isArray(a[k]) || Array.isArray(b[k])) {
+                                const vals = [...(Array.isArray(a[k]) ? a[k] : []), ...(Array.isArray(b[k]) ? b[k] : [])];
+                                out[k] = vals.filter((v,i) => vals.findIndex(x => JSON.stringify(x) === JSON.stringify(v)) === i);
+                            }
+                        });
+                        return out;
+                    };
+                    const mergeById = (local, remote) => {
                         const map = new Map();
-                        (Array.isArray(localItems) ? localItems : []).forEach(item => {
-                            if (item && item.id != null) map.set(String(item.id), item);
+                        (Array.isArray(local) ? local : []).forEach(x => { if (x && x.id != null) map.set(String(x.id), x); });
+                        (Array.isArray(remote) ? remote : []).forEach(x => {
+                            if (!x || x.id == null) return;
+                            const k = String(x.id);
+                            if (!map.has(k)) { map.set(k, x); return; }
+                            const previous = map.get(k);
+                            const prevTime = String(previous.updatedAt || previous.createdAt || '');
+                            const nextTime = String(x.updatedAt || x.createdAt || '');
+                            const comparable = obj => {
+                                const copy = { ...obj };
+                                delete copy.updatedAt; delete copy.createdAt;
+                                return JSON.stringify(copy);
+                            };
+                            // If two devices edited the same post independently, keep the newer
+                            // version under the original ID and retain the other as a visible draft.
+                            if (type === 'post' && prevTime && nextTime && prevTime !== nextTime && comparable(previous) !== comparable(x)) {
+                                const older = (Date.parse(prevTime) || 0) <= (Date.parse(nextTime) || 0) ? previous : x;
+                                let hash = 0, raw = comparable(older);
+                                for (let i = 0; i < raw.length; i++) hash = ((hash << 5) - hash + raw.charCodeAt(i)) | 0;
+                                const conflictId = 'conflict_' + k + '_' + Math.abs(hash);
+                                if (!map.has(conflictId)) {
+                                    const conflictCopy = { ...older, id: conflictId, conflictOf: k, status: 'idea',
+                                        title: 'Вариант из параллельного редактирования: ' + (older.title || 'Без названия'),
+                                        updatedAt: new Date().toISOString() };
+                                    map.set(conflictId, conflictCopy);
+                                }
+                            }
+                            map.set(k, mergeRecord(previous, x));
                         });
-                        (Array.isArray(remoteItems) ? remoteItems : []).forEach(remote => {
-                            if (!remote || remote.id == null) return;
-                            const key = String(remote.id);
-                            if (!map.has(key)) { map.set(key, remote); return; }
-                            const local = map.get(key);
-                            const localTime = Date.parse(local.updatedAt || local.createdAt || 0) || 0;
-                            const remoteTime = Date.parse(remote.updatedAt || remote.createdAt || 0) || 0;
-                            if (remoteTime > localTime) map.set(key, mergeObjectsPreservingFields(local, remote, true));
-                            else map.set(key, mergeObjectsPreservingFields(remote, local, true));
-                        });
-                        return Array.from(map.values());
+                        return [...map.values()];
                     };
+                    const makePayload = () => ({
+                        platforms: this.platforms || [], formats: this.formats || [], posts: this.posts || [],
+                        deletedRecords: this.deletedRecords || [], marketingProduct: this.marketingProduct || {},
+                        segments: this.segments || [], avatars: this.avatars || [], observations: this.observations || [],
+                        updatedAt: new Date().toISOString()
+                    });
 
                     try {
-                        // Discover an existing Gist across pages. Do not create a duplicate just because page 1 was incomplete.
-                        if (!this.gistId) {
-                            let found = null;
+                        // Each browser installation owns a separate Gist. Devices never PATCH the same Gist,
+                        // eliminating the cross-device last-writer-wins race on a shared Gist.
+                        let deviceId = this.safeGetStorage('cp_device_id_v1');
+                        if (!deviceId) {
+                            deviceId = (crypto && crypto.randomUUID) ? crypto.randomUUID() : ('dev_' + Date.now() + '_' + Math.random().toString(36).slice(2));
+                            if (!this.safeSetStorage('cp_device_id_v1', deviceId)) throw new Error('Не удалось создать ID устройства в локальном хранилище.');
+                        }
+                        const ownDescription = 'ContentPlannerDataDevice:' + deviceId;
+                        let ownGistId = this.safeGetStorage('cp_device_gist_id_v1') || '';
+                        let knownIds = [];
+                        try { knownIds = JSON.parse(this.safeGetStorage('cp_device_gist_ids_v1') || '[]'); } catch (_) { knownIds = []; }
+                        if (!Array.isArray(knownIds)) knownIds = [];
+                        const discoveryAt = Number(this.safeGetStorage('cp_device_gist_discovery_at_v1') || 0);
+                        if (!knownIds.length || Date.now() - discoveryAt > 10 * 60 * 1000 || !ownGistId) {
+                            let found = [];
                             for (let page = 1; page <= 10; page++) {
                                 const listRes = await fetch(`https://api.github.com/gists?per_page=100&page=${page}`, { headers });
                                 if (!listRes.ok) throw new Error(await readError(listRes));
                                 const list = await listRes.json();
-                                if (!Array.isArray(list)) throw new Error('GitHub вернул некорректный список Gist');
-                                found = list.find(g => g.description === 'ContentPlannerData' && g.files && g.files['content_plan.json']);
-                                if (found || list.length < 100) break;
+                                if (!Array.isArray(list)) throw new Error('GitHub вернул некорректный список Gist.');
+                                found.push(...list.filter(g => g.description && g.description.startsWith('ContentPlannerDataDevice:')).map(g => g.id));
+                                const own = list.find(g => g.description === ownDescription);
+                                if (own) ownGistId = own.id;
+                                if (list.length < 100) break;
                             }
-                            if (found) {
-                                this.gistId = found.id;
-                                if (!this.safeSetStorage('cp_gist_id', this.gistId)) throw new Error('Не удалось сохранить Gist ID на этом устройстве');
-                            }
+                            knownIds = [...new Set([...knownIds, ...found])];
+                            this.safeSetStorage('cp_device_gist_ids_v1', JSON.stringify(knownIds));
+                            this.safeSetStorage('cp_device_gist_discovery_at_v1', String(Date.now()));
+                            if (ownGistId) this.safeSetStorage('cp_device_gist_id_v1', ownGistId);
                         }
 
-                        let previousRemoteText = null;
-                        if (this.gistId) {
-                            let getRes = await fetch(`https://api.github.com/gists/${encodeURIComponent(this.gistId)}?t=${Date.now()}`, { headers, cache: 'no-store' });
-                            // A device can retain an obsolete local Gist ID. Recover by locating the named data Gist.
-                            if (getRes.status === 404) {
-                                let recovered = null;
-                                for (let page = 1; page <= 10; page++) {
-                                    const listRes = await fetch(`https://api.github.com/gists?per_page=100&page=${page}`, { headers });
-                                    if (!listRes.ok) throw new Error(await readError(listRes));
-                                    const list = await listRes.json();
-                                    if (!Array.isArray(list)) throw new Error('GitHub вернул некорректный список Gist при восстановлении ID');
-                                    recovered = list.find(g => g.description === 'ContentPlannerData' && g.files && g.files['content_plan.json']);
-                                    if (recovered || list.length < 100) break;
-                                }
-                                if (!recovered) throw new Error('Сохранённый Gist ID не найден (404), а другой Gist ContentPlannerData не обнаружен. Проверьте доступ Token.');
-                                this.gistId = recovered.id;
-                                if (!this.safeSetStorage('cp_gist_id', this.gistId)) throw new Error('Gist найден, но не удалось сохранить его ID на этом устройстве');
-                                getRes = await fetch(`https://api.github.com/gists/${encodeURIComponent(this.gistId)}?t=${Date.now()}`, { headers, cache: 'no-store' });
-                            }
-                            if (!getRes.ok) throw new Error(await readError(getRes));
-                            const gistData = await getRes.json();
-                            const file = gistData.files && gistData.files['content_plan.json'];
-                            if (!file) throw new Error('В указанном Gist нет файла content_plan.json. Ничего не перезаписывал.');
-                            previousRemoteText = file.content;
-                            if (file.truncated && file.raw_url) {
-                                const rawRes = await fetch(file.raw_url, { cache: 'no-store' });
-                                if (!rawRes.ok) throw new Error(await readError(rawRes));
-                                previousRemoteText = await rawRes.text();
-                            }
-                            let remoteContent;
-                            try { remoteContent = JSON.parse(previousRemoteText); }
-                            catch (e) { throw new Error('Файл content_plan.json в Gist повреждён или содержит некорректный JSON. Ничего не перезаписывал.'); }
-                            if (!remoteContent || typeof remoteContent !== 'object' || !Array.isArray(remoteContent.posts) || !Array.isArray(remoteContent.platforms) || !Array.isArray(remoteContent.formats)) {
-                                throw new Error('Структура данных в Gist не распознана. Ничего не перезаписывал.');
-                            }
-
-                            const tombstoneMap = new Map();
-                            [...(this.deletedRecords || []), ...(Array.isArray(remoteContent.deletedRecords) ? remoteContent.deletedRecords : [])].forEach(t => {
-                                if (t && t.type && t.id != null) {
-                                    const key = t.type + ':' + String(t.id);
-                                    const old = tombstoneMap.get(key);
-                                    if (!old || (Date.parse(t.deletedAt || 0) || 0) > (Date.parse(old.deletedAt || 0) || 0)) tombstoneMap.set(key, t);
-                                }
-                            });
-                            this.deletedRecords = Array.from(tombstoneMap.values());
-                            const isDeleted = (type, item) => this.deletedRecords.some(t => t.type === type && String(t.id) === String(item.id));
-                            this.posts = mergeById(this.posts, remoteContent.posts).filter(x => !isDeleted('post', x)).sort((a,b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
-                            this.platforms = mergeById(this.platforms, remoteContent.platforms);
-                            this.formats = mergeById(this.formats, remoteContent.formats).filter(x => !isDeleted('format', x) && !['reels_classic','expert_post'].includes(String(x.id)));
-                            this.segments = mergeById(this.segments, remoteContent.segments || []).filter(x => !isDeleted('segment', x));
-                            this.avatars = mergeById(this.avatars, remoteContent.avatars || []).filter(x => !isDeleted('avatar', x));
-                            this.observations = mergeById(this.observations, remoteContent.observations || []);
-                            if (remoteContent.marketingProduct && (!this.marketingProduct || !this.marketingProduct.updatedAt || (Date.parse(remoteContent.marketingProduct.updatedAt) || 0) > (Date.parse(this.marketingProduct.updatedAt || 0) || 0))) {
-                                this.marketingProduct = { ...this.marketingProduct, ...remoteContent.marketingProduct };
-                            }
-
-                            const localWrites = [
-                                ['cp_platforms_v1', JSON.stringify(this.platforms)], ['cp_formats_v1', JSON.stringify(this.formats)],
-                                ['cp_posts_v1', JSON.stringify(this.posts)], ['cp_deleted_records_v1', JSON.stringify(this.deletedRecords)], ['cp_mkt_product_v1', JSON.stringify(this.marketingProduct)],
-                                ['cp_mkt_segments_v1', JSON.stringify(this.segments)], ['cp_mkt_avatars_v1', JSON.stringify(this.avatars)],
-                                ['cp_mkt_observations_v1', JSON.stringify(this.observations)]
-                            ];
-                            const failedWrites = localWrites.filter(([key, value]) => !this.safeSetStorage(key, value));
-                            if (failedWrites.length) throw new Error('Не удалось сохранить объединённые данные локально: ' + failedWrites.map(x => x[0]).join(', '));
+                        // One-time migration read from the previous shared Gist. Never write to it again.
+                        const legacyId = this.safeGetStorage('cp_gist_id') || this.gistId || '';
+                        const legacyMigrated = this.safeGetStorage('cp_legacy_gist_migrated_v1') === '1';
+                        const remoteSnapshots = [];
+                        for (const id of knownIds) {
+                            const data = await readGistPayload(id);
+                            if (data) remoteSnapshots.push(data);
+                        }
+                        if (legacyId && !legacyMigrated && !knownIds.includes(legacyId)) {
+                            const legacy = await readGistPayload(legacyId);
+                            if (legacy) remoteSnapshots.push(legacy);
                         }
 
-                        const payload = {
-                            platforms: this.platforms, formats: this.formats, posts: this.posts,
-                            deletedRecords: this.deletedRecords || [],
-                            marketingProduct: this.marketingProduct, segments: this.segments,
-                            avatars: this.avatars, observations: this.observations,
-                            updatedAt: new Date().toISOString()
+                        // Merge remote snapshots into local data; tombstones win over live records.
+                        let remoteTombstones = [];
+                        remoteSnapshots.forEach(r => { if (Array.isArray(r.deletedRecords)) remoteTombstones.push(...r.deletedRecords); });
+                        const tombMap = new Map();
+                        [...(this.deletedRecords || []), ...remoteTombstones].forEach(t => {
+                            if (!t || !t.type || t.id == null) return;
+                            const k = t.type + ':' + String(t.id);
+                            const old = tombMap.get(k);
+                            if (!old || (Date.parse(t.deletedAt || 0) || 0) > (Date.parse(old.deletedAt || 0) || 0)) tombMap.set(k, t);
+                        });
+                        this.deletedRecords = [...tombMap.values()];
+                        const mergeField = (field, type) => {
+                            let result = Array.isArray(this[field]) ? this[field] : [];
+                            remoteSnapshots.forEach(r => { result = mergeById(result, r[field] || []); });
+                            return result.filter(x => !this.deletedRecords.some(t => t.type === type && String(t.id) === String(x.id)));
                         };
-                        const payloadContent = {
-                            platforms: payload.platforms, formats: payload.formats, posts: payload.posts,
-                            deletedRecords: payload.deletedRecords, marketingProduct: payload.marketingProduct,
-                            segments: payload.segments, avatars: payload.avatars, observations: payload.observations
-                        };
-                        const files = { 'content_plan.json': { content: JSON.stringify(payload, null, 2) } };
-                        let remoteComparable = null;
-                        if (previousRemoteText) {
-                            try {
-                                const r = JSON.parse(previousRemoteText);
-                                remoteComparable = {
-                                    platforms: r.platforms || [], formats: r.formats || [], posts: r.posts || [],
-                                    deletedRecords: r.deletedRecords || [], marketingProduct: r.marketingProduct || {},
-                                    segments: r.segments || [], avatars: r.avatars || [], observations: r.observations || []
-                                };
-                            } catch (_) {}
-                        }
-                        if (remoteComparable && JSON.stringify(remoteComparable) === JSON.stringify(payloadContent)) {
-                            this.syncStatus = 'synced';
-                            this.syncErrorMessage = '';
-                            return;
-                        }
-                        // Keep the immediately previous server snapshot in the same Gist before replacing it.
-                        if (previousRemoteText) files['content_plan_backup.json'] = { content: previousRemoteText };
+                        this.platforms = mergeField('platforms', 'platform');
+                        this.formats = mergeField('formats', 'format').filter(x => !['reels_classic','expert_post'].includes(String(x.id)));
+                        this.posts = mergeField('posts', 'post').sort((a,b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+                        this.segments = mergeField('segments', 'segment');
+                        this.avatars = mergeField('avatars', 'avatar');
+                        this.observations = mergeField('observations', 'observation');
+                        remoteSnapshots.forEach(r => {
+                            if (r.marketingProduct && (Date.parse(r.marketingProduct.updatedAt || 0) || 0) > (Date.parse((this.marketingProduct || {}).updatedAt || 0) || 0)) {
+                                this.marketingProduct = { ...(this.marketingProduct || {}), ...r.marketingProduct };
+                            }
+                        });
 
-                        if (this.gistId) {
-                            const patchRes = await fetch(`https://api.github.com/gists/${encodeURIComponent(this.gistId)}`, {
+                        const localKeys = [
+                            ['cp_platforms_v1', JSON.stringify(this.platforms)], ['cp_formats_v1', JSON.stringify(this.formats)],
+                            ['cp_posts_v1', JSON.stringify(this.posts)], ['cp_deleted_records_v1', JSON.stringify(this.deletedRecords)],
+                            ['cp_mkt_product_v1', JSON.stringify(this.marketingProduct)], ['cp_mkt_segments_v1', JSON.stringify(this.segments)],
+                            ['cp_mkt_avatars_v1', JSON.stringify(this.avatars)], ['cp_mkt_observations_v1', JSON.stringify(this.observations)]
+                        ];
+                        const failed = localKeys.filter(([k,v]) => !this.safeSetStorage(k,v));
+                        if (failed.length) throw new Error('Не удалось сохранить объединённые данные локально: ' + failed.map(x=>x[0]).join(', '));
+
+                        const payload = makePayload();
+                        const body = { description: ownDescription, public: false, files: { 'content_plan.json': { content: JSON.stringify(payload, null, 2) } } };
+                        if (ownGistId) {
+                            const patch = await fetch(`https://api.github.com/gists/${encodeURIComponent(ownGistId)}`, {
                                 method: 'PATCH', headers: { ...headers, 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ description: 'ContentPlannerData', files })
+                                body: JSON.stringify({ description: ownDescription, files: body.files })
                             });
-                            if (!patchRes.ok) throw new Error(await readError(patchRes));
-
-
+                            if (!patch.ok) throw new Error(await readError(patch));
                         } else {
-                            const createRes = await fetch('https://api.github.com/gists', {
+                            const create = await fetch('https://api.github.com/gists', {
                                 method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ description: 'ContentPlannerData', public: false, files })
+                                body: JSON.stringify(body)
                             });
-                            if (!createRes.ok) throw new Error(await readError(createRes));
-                            const created = await createRes.json();
-                            if (!created || !created.id) throw new Error('GitHub создал Gist, но не вернул его ID');
-                            this.gistId = created.id;
-                            if (!this.safeSetStorage('cp_gist_id', this.gistId)) throw new Error('Gist создан, но не удалось сохранить его ID локально. Скопируйте ID из GitHub: ' + this.gistId);
+                            if (!create.ok) throw new Error(await readError(create));
+                            const created = await create.json();
+                            if (!created || !created.id) throw new Error('GitHub не вернул ID нового хранилища устройства.');
+                            ownGistId = created.id;
+                            this.safeSetStorage('cp_device_gist_id_v1', ownGistId);
+                            knownIds.push(ownGistId);
+                            this.safeSetStorage('cp_device_gist_ids_v1', JSON.stringify([...new Set(knownIds)]));
                         }
-
-                        // PATCH/POST success is GitHub's write acknowledgement.
-                        // Avoid an immediate second GET: it doubles API use and caused rate-limit exhaustion.
-
+                        if (legacyId) this.safeSetStorage('cp_legacy_gist_migrated_v1', '1');
                         this.syncStatus = 'synced';
                         this.syncErrorMessage = '';
                     } catch (e) {
